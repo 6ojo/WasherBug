@@ -12,16 +12,17 @@ import android.util.Log
 data class HardwareHapticsInfo(
     val hasVibrator: Boolean,
     val hasAmplitudeControl: Boolean,
+    val supportsCompositionPrimitives: Boolean,
     val supportsEnvelopeEffects: Boolean,
     val deviceLabel: String,
 )
 
 interface VibrationOutput {
     val hardwareInfo: HardwareHapticsInfo
-    fun playHapticChunk(waveform: HapticWaveform)
-    fun playBuzzerChunk(waveform: BuzzerWaveform)
-    fun playHoldChunk(intensity: Float, mode: OutputMode, durationMs: Long = 1100L)
-    fun playManualPulse(onMs: Long, offMs: Long, repeat: Boolean, intensity: Float, mode: OutputMode)
+    fun playWasherTapChunk(chunk: WasherTapChunk)
+    fun startDryerSteadyBuzz()
+    fun playHoldContinuous(intensity: Float)
+    fun playManualPulse(onMs: Long, offMs: Long, repeat: Boolean, intensity: Float)
     fun cancel()
 }
 
@@ -31,82 +32,126 @@ class SystemVibratorOutput(context: Context) : VibrationOutput {
         manager.defaultVibrator
     }
 
-    override val hardwareInfo: HardwareHapticsInfo = run {
+    private val supportsLowTick: Boolean
+    private val supportsTick: Boolean
+    private val supportsClick: Boolean
+
+    override val hardwareInfo: HardwareHapticsInfo
+
+    init {
         val hasVib = vibrator.hasVibrator()
         val hasAmp = hasVib && vibrator.hasAmplitudeControl()
+        val primSupport = if (hasVib) {
+            vibrator.arePrimitivesSupported(
+                VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
+                VibrationEffect.Composition.PRIMITIVE_TICK,
+                VibrationEffect.Composition.PRIMITIVE_CLICK,
+            )
+        } else {
+            booleanArrayOf(false, false, false)
+        }
+        supportsLowTick = primSupport.getOrElse(0) { false }
+        supportsTick = primSupport.getOrElse(1) { false }
+        supportsClick = primSupport.getOrElse(2) { false }
+
         val supportsEnv = hasVib && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
             vibrator.areEnvelopeEffectsSupported()
         val model = Build.MODEL.takeIf { it.isNotBlank() } ?: "Android device"
-        HardwareHapticsInfo(
+        hardwareInfo = HardwareHapticsInfo(
             hasVibrator = hasVib,
             hasAmplitudeControl = hasAmp,
+            supportsCompositionPrimitives = supportsLowTick || supportsTick || supportsClick,
             supportsEnvelopeEffects = supportsEnv,
             deviceLabel = model,
         )
     }
 
-    override fun playHapticChunk(waveform: HapticWaveform) {
-        if (!hardwareInfo.hasVibrator || waveform.timings.isEmpty()) return
-        if (waveform.amplitudes.all { it == 0 }) {
-            cancel()
-            return
-        }
-        if (!hardwareInfo.hasAmplitudeControl) {
-            val intensities = FloatArray(waveform.amplitudes.size) { i ->
-                waveform.amplitudes[i] / 255f
+    override fun playWasherTapChunk(chunk: WasherTapChunk) {
+        if (!hardwareInfo.hasVibrator || chunk.events.isEmpty()) return
+
+        if (hardwareInfo.supportsCompositionPrimitives) {
+            val composition = VibrationEffect.startComposition()
+            for (event in chunk.events) {
+                val primitiveId = resolvePrimitiveId(event.kind)
+                val safeScale = event.scale.coerceIn(0.05f, 1.0f)
+                val safePause = event.pauseBeforeMs.coerceAtLeast(0)
+                composition.addPrimitive(primitiveId, safeScale, safePause)
             }
-            playBuzzerChunk(HapticMapper.buildBuzzerPwmFromIntensities(intensities))
+            vibrateWithAttributes(composition.compose())
             return
         }
-        val effect = VibrationEffect.createWaveform(waveform.timings, waveform.amplitudes, -1)
-        vibrateWithMediaAttributes(effect)
+
+        // Fallback for devices without composition primitives: short low/medium pulses with clear gaps.
+        if (hardwareInfo.hasAmplitudeControl) {
+            val timings = ArrayList<Long>(chunk.events.size * 2)
+            val amplitudes = ArrayList<Int>(chunk.events.size * 2)
+            for (event in chunk.events) {
+                if (event.pauseBeforeMs > 0) {
+                    timings.add(event.pauseBeforeMs.toLong())
+                    amplitudes.add(0)
+                }
+                timings.add(event.fallbackPulseMs)
+                amplitudes.add(event.fallbackAmplitude.coerceIn(1, 255))
+            }
+            val effect = VibrationEffect.createWaveform(
+                timings.toLongArray(),
+                amplitudes.toIntArray(),
+                -1,
+            )
+            vibrateWithAttributes(effect)
+        } else {
+            val timings = ArrayList<Long>(chunk.events.size * 2)
+            for (event in chunk.events) {
+                timings.add(event.pauseBeforeMs.toLong().coerceAtLeast(0L))
+                timings.add(event.fallbackPulseMs)
+            }
+            val effect = VibrationEffect.createWaveform(timings.toLongArray(), -1)
+            vibrateWithAttributes(effect)
+        }
     }
 
-    override fun playBuzzerChunk(waveform: BuzzerWaveform) {
-        if (!hardwareInfo.hasVibrator || waveform.timings.size < 2) return
-        // Ensure at least one ON duration is > 0 before sending to VibratorService
-        var hasOn = false
-        for (i in 1 until waveform.timings.size step 2) {
-            if (waveform.timings[i] > 0L) {
-                hasOn = true
-                break
-            }
+    override fun startDryerSteadyBuzz() {
+        if (!hardwareInfo.hasVibrator) return
+        val effect = if (hardwareInfo.hasAmplitudeControl) {
+            VibrationEffect.createWaveform(
+                longArrayOf(HapticMapper.DRYER_CONTINUOUS_STEP_MS),
+                intArrayOf(HapticMapper.DRYER_AMPLITUDE),
+                0,
+            )
+        } else {
+            VibrationEffect.createWaveform(
+                longArrayOf(0L, HapticMapper.DRYER_CONTINUOUS_STEP_MS),
+                1,
+            )
         }
-        if (!hasOn) {
-            cancel()
-            return
-        }
-        val effect = VibrationEffect.createWaveform(waveform.timings, -1)
-        vibrateWithMediaAttributes(effect)
+        vibrateWithAttributes(effect)
     }
 
-    override fun playHoldChunk(intensity: Float, mode: OutputMode, durationMs: Long) {
+    override fun playHoldContinuous(intensity: Float) {
         if (!hardwareInfo.hasVibrator) return
         val clamped = intensity.coerceIn(0f, 1f)
         if (clamped < 0.02f) {
             cancel()
             return
         }
-        val safeDuration = durationMs.coerceIn(100L, 4000L)
-        val effect = when {
-            mode == OutputMode.HAPTIC && hardwareInfo.hasAmplitudeControl -> {
-                val amp = HapticMapper.toHapticAmplitude(clamped)
-                if (amp <= 0) {
-                    cancel()
-                    return
-                }
-                VibrationEffect.createOneShot(safeDuration, amp)
+        val effect = if (hardwareInfo.hasAmplitudeControl) {
+            val amp = HapticMapper.toHapticAmplitude(clamped)
+            if (amp <= 0) {
+                cancel()
+                return
             }
-            else -> {
-                val timings = HapticMapper.buildManualBuzzerPulseTimings(
-                    onMs = safeDuration,
-                    offMs = 0L,
-                    intensity = clamped,
-                )
-                VibrationEffect.createWaveform(timings, -1)
-            }
+            VibrationEffect.createWaveform(
+                longArrayOf(HapticMapper.DRYER_CONTINUOUS_STEP_MS),
+                intArrayOf(amp),
+                0,
+            )
+        } else {
+            VibrationEffect.createWaveform(
+                longArrayOf(0L, HapticMapper.DRYER_CONTINUOUS_STEP_MS),
+                1,
+            )
         }
-        vibrateWithMediaAttributes(effect)
+        vibrateWithAttributes(effect)
     }
 
     override fun playManualPulse(
@@ -114,18 +159,17 @@ class SystemVibratorOutput(context: Context) : VibrationOutput {
         offMs: Long,
         repeat: Boolean,
         intensity: Float,
-        mode: OutputMode,
     ) {
         if (!hardwareInfo.hasVibrator) return
         val safeOn = onMs.coerceIn(20L, 5000L)
         val safeOff = offMs.coerceIn(0L, 5000L)
         val clamped = intensity.coerceIn(0f, 1f)
 
-        if (mode == OutputMode.HAPTIC && hardwareInfo.hasAmplitudeControl) {
+        if (hardwareInfo.hasAmplitudeControl) {
             if (!repeat && hardwareInfo.supportsEnvelopeEffects && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
                 val envelope = buildSinglePulseEnvelope(safeOn, clamped)
                 if (envelope != null) {
-                    vibrateWithMediaAttributes(envelope)
+                    vibrateWithAttributes(envelope)
                     return
                 }
             }
@@ -144,21 +188,34 @@ class SystemVibratorOutput(context: Context) : VibrationOutput {
             } else {
                 VibrationEffect.createOneShot(safeOn, amp)
             }
-            vibrateWithMediaAttributes(effect)
+            vibrateWithAttributes(effect)
         } else {
-            val timings = HapticMapper.buildManualBuzzerPulseTimings(
-                onMs = safeOn,
-                offMs = if (repeat) safeOff.coerceAtLeast(20L) else safeOff,
-                intensity = clamped,
-            )
-            val repeatIndex = if (repeat) 0 else -1
-            val effect = VibrationEffect.createWaveform(timings, repeatIndex)
-            vibrateWithMediaAttributes(effect)
+            if (clamped < 0.05f) {
+                cancel()
+                return
+            }
+            val gap = if (repeat) safeOff.coerceAtLeast(20L) else safeOff
+            val timings = longArrayOf(0L, safeOn, gap, 0L)
+            val effect = VibrationEffect.createWaveform(timings, if (repeat) 0 else -1)
+            vibrateWithAttributes(effect)
         }
     }
 
     override fun cancel() {
         vibrator.cancel()
+    }
+
+    private fun resolvePrimitiveId(kind: WasherTapKind): Int = when (kind) {
+        WasherTapKind.LOW_TICK -> when {
+            supportsLowTick -> VibrationEffect.Composition.PRIMITIVE_LOW_TICK
+            supportsTick -> VibrationEffect.Composition.PRIMITIVE_TICK
+            else -> VibrationEffect.Composition.PRIMITIVE_CLICK
+        }
+        WasherTapKind.TICK -> when {
+            supportsTick -> VibrationEffect.Composition.PRIMITIVE_TICK
+            supportsLowTick -> VibrationEffect.Composition.PRIMITIVE_LOW_TICK
+            else -> VibrationEffect.Composition.PRIMITIVE_CLICK
+        }
     }
 
     private fun buildSinglePulseEnvelope(onMs: Long, intensity: Float): VibrationEffect? {
@@ -188,16 +245,21 @@ class SystemVibratorOutput(context: Context) : VibrationOutput {
         }
     }
 
-    private fun vibrateWithMediaAttributes(effect: VibrationEffect) {
+    /**
+     * Uses USAGE_ALARM so foreground demo playback runs at full unattenuated system scale
+     * on devices where Media vibration is set below High, while all vibration is canceled
+     * in MainActivity.onStop().
+     */
+    private fun vibrateWithAttributes(effect: VibrationEffect) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val attrs = VibrationAttributes.Builder()
-                .setUsage(VibrationAttributes.USAGE_MEDIA)
+                .setUsage(VibrationAttributes.USAGE_ALARM)
                 .build()
             vibrator.vibrate(effect, attrs)
         } else {
             @Suppress("DEPRECATION")
             val attrs = AudioAttributes.Builder()
-                .setUsage(VibrationAttributes.USAGE_MEDIA)
+                .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
             @Suppress("DEPRECATION")

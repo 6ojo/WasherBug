@@ -14,12 +14,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -41,12 +39,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.washerbug.haptics.data.MachineType
 import com.washerbug.haptics.haptics.CycleUiState
-import com.washerbug.haptics.haptics.OutputMode
+import com.washerbug.haptics.haptics.HapticMapper
 import com.washerbug.haptics.haptics.SpeedOption
 import com.washerbug.haptics.ui.components.BackNavButton
 import com.washerbug.haptics.ui.components.CardRadius
 import com.washerbug.haptics.ui.components.ControlRadius
-import com.washerbug.haptics.ui.components.OutputModeSegment
+import com.washerbug.haptics.ui.components.MotorFeelBadge
 import com.washerbug.haptics.ui.components.PlayGlyph
 import com.washerbug.haptics.ui.components.SectionCard
 import com.washerbug.haptics.ui.components.StopGlyph
@@ -57,25 +55,33 @@ import com.washerbug.haptics.ui.theme.GeistMonoFontFamily
 import com.washerbug.haptics.ui.theme.LocalReducedMotion
 import com.washerbug.haptics.ui.theme.WasherBugColors
 import java.util.Locale
-import kotlin.math.roundToInt
 
 private val ChipEase = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1.0f)
 
 @Composable
 fun CycleSimScreen(
     cycleState: CycleUiState,
-    outputMode: OutputMode,
-    onOutputModeSelected: (OutputMode) -> Unit,
     onTogglePlay: () -> Unit,
     onSpeedSelected: (SpeedOption) -> Unit,
     onBack: () -> Unit,
 ) {
     val trace = cycleState.trace
     val reading = cycleState.currentReading
-    val drivePercent = (reading.normalized * 100f).roundToInt()
     val playVerbLabel = when (cycleState.machineType) {
         MachineType.WASHER -> "Play washer cycle"
         MachineType.DRYER -> "Play dryer cycle"
+    }
+    val feelBadgeLabel = when (cycleState.machineType) {
+        MachineType.WASHER -> "Light haptic taps"
+        MachineType.DRYER -> "Strong steady buzz"
+    }
+    val motorStatusLine = when (cycleState.machineType) {
+        MachineType.WASHER -> String.format(
+            Locale.US,
+            "%.1f taps/s",
+            HapticMapper.washerTapRateHz(reading.normalized),
+        )
+        MachineType.DRYER -> "Steady buzz · max"
     }
     val displayClassifierLabel = reading.label.replaceFirstChar {
         if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString()
@@ -103,18 +109,14 @@ fun CycleSimScreen(
                     ),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // Top bar: Back + compact global Haptic/Buzzer toggle
+                // Top bar: Back + fixed motor feel label
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     BackNavButton(onClick = onBack)
-                    OutputModeSegment(
-                        mode = outputMode,
-                        onModeSelected = onOutputModeSelected,
-                        compact = true,
-                    )
+                    MotorFeelBadge(text = feelBadgeLabel)
                 }
 
                 // Title
@@ -168,7 +170,7 @@ fun CycleSimScreen(
                                 color = WasherBugColors.OnTeal,
                             )
                             Text(
-                                text = "Motor drive $drivePercent% · ${outputMode.label}",
+                                text = motorStatusLine,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = WasherBugColors.OnTealMuted,
                             )

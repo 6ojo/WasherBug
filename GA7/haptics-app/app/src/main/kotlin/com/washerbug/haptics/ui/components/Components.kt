@@ -46,14 +46,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.washerbug.haptics.haptics.InterpolatedReading
-import com.washerbug.haptics.haptics.OutputMode
+import com.washerbug.haptics.haptics.ChartPoint
 import com.washerbug.haptics.ui.theme.GeistMonoFontFamily
 import com.washerbug.haptics.ui.theme.LocalReducedMotion
 import com.washerbug.haptics.ui.theme.WasherBugColors
@@ -120,63 +118,20 @@ fun BackNavButton(
 }
 
 @Composable
-fun OutputModeSegment(
-    mode: OutputMode,
-    onModeSelected: (OutputMode) -> Unit,
-    compact: Boolean = false,
+fun MotorFeelBadge(
+    text: String,
     modifier: Modifier = Modifier,
 ) {
-    val reducedMotion = LocalReducedMotion.current
-    val outerShape = RoundedCornerShape(ControlRadius)
-    Row(
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = WasherBugColors.DeepTeal,
         modifier = modifier
-            .clip(outerShape)
+            .clip(RoundedCornerShape(PillRadius))
             .background(WasherBugColors.PaleTeal)
-            .border(1.dp, WasherBugColors.Rule, outerShape)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        OutputMode.entries.forEach { option ->
-            val isSelected = option == mode
-            val interactionSource = remember { MutableInteractionSource() }
-            val pressed by interactionSource.collectIsPressedAsState()
-            val bg by animateColorAsState(
-                targetValue = when {
-                    isSelected && pressed -> WasherBugColors.DeepTealPressed
-                    isSelected -> WasherBugColors.DeepTeal
-                    pressed -> WasherBugColors.PaleTealPressed
-                    else -> Color.Transparent
-                },
-                animationSpec = if (reducedMotion) snap() else tween(120, easing = UiEaseOut),
-                label = "modeBg",
-            )
-            val fg = if (isSelected) WasherBugColors.OnTeal else WasherBugColors.DeepTeal
-            Box(
-                modifier = Modifier
-                    .then(if (compact) Modifier else Modifier.weight(1f))
-                    .pressScale(pressed)
-                    .defaultMinSize(minWidth = if (compact) 74.dp else 96.dp, minHeight = 48.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(bg)
-                    .semantics { selected = isSelected }
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        role = Role.RadioButton,
-                        onClick = { onModeSelected(option) },
-                    )
-                    .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = option.label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = fg,
-                )
-            }
-        }
-    }
+            .border(1.dp, WasherBugColors.Rule, RoundedCornerShape(PillRadius))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+    )
 }
 
 @Composable
@@ -245,7 +200,7 @@ fun SectionCard(
 
 @Composable
 fun VibrationTraceChart(
-    window: List<InterpolatedReading>,
+    window: List<ChartPoint>,
     maxScaleMg: Double,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
@@ -317,15 +272,16 @@ fun VibrationTraceChart(
                 }
 
                 if (window.size >= 2) {
+                    val plotWidth = (w - 2.dp.toPx()).coerceAtLeast(1f)
                     fun drawSeries(
                         color: Color,
                         strokeWidthDp: Dp,
-                        extractor: (InterpolatedReading) -> Double,
+                        extractor: (ChartPoint) -> Double,
                     ) {
                         val path = Path()
-                        window.forEachIndexed { idx, reading ->
-                            val x = w * (idx.toFloat() / (window.lastIndex).coerceAtLeast(1))
-                            val ratio = (extractor(reading) / yMax).toFloat().coerceIn(0f, 1f)
+                        window.forEachIndexed { idx, point ->
+                            val x = plotWidth * point.xFraction.coerceIn(0f, 1f)
+                            val ratio = (extractor(point) / yMax).toFloat().coerceIn(0f, 1f)
                             val y = h - (ratio * h)
                             if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
                         }
@@ -353,12 +309,12 @@ fun VibrationTraceChart(
                     drawCircle(
                         color = WasherBugColors.CardWhite,
                         radius = 5.5.dp.toPx(),
-                        center = Offset(w - 2.dp.toPx(), lastY),
+                        center = Offset(plotWidth, lastY),
                     )
                     drawCircle(
                         color = WasherBugColors.DeepTeal,
                         radius = 3.5.dp.toPx(),
-                        center = Offset(w - 2.dp.toPx(), lastY),
+                        center = Offset(plotWidth, lastY),
                     )
                 }
             }

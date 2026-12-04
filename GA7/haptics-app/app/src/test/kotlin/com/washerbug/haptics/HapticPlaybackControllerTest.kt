@@ -4,13 +4,11 @@ import com.washerbug.haptics.data.MachineType
 import com.washerbug.haptics.data.TraceRepository
 import com.washerbug.haptics.data.VibrationSample
 import com.washerbug.haptics.data.VibrationTrace
-import com.washerbug.haptics.haptics.BuzzerWaveform
 import com.washerbug.haptics.haptics.HapticPlaybackController
-import com.washerbug.haptics.haptics.HapticWaveform
 import com.washerbug.haptics.haptics.HardwareHapticsInfo
-import com.washerbug.haptics.haptics.OutputMode
 import com.washerbug.haptics.haptics.SpeedOption
 import com.washerbug.haptics.haptics.VibrationOutput
+import com.washerbug.haptics.haptics.WasherTapChunk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -50,26 +48,27 @@ private class FakeVibrationOutput : VibrationOutput {
     override val hardwareInfo = HardwareHapticsInfo(
         hasVibrator = true,
         hasAmplitudeControl = true,
+        supportsCompositionPrimitives = true,
         supportsEnvelopeEffects = true,
         deviceLabel = "Test Device",
     )
 
-    var hapticLoopCount = 0
-    var buzzerLoopCount = 0
-    var holdCalls = mutableListOf<Pair<Float, OutputMode>>()
-    var pulseCalls = mutableListOf<OutputMode>()
+    val washerTapChunks = mutableListOf<WasherTapChunk>()
+    var dryerSteadyBuzzStarts = 0
+    val holdCalls = mutableListOf<Float>()
+    val pulseCalls = mutableListOf<Triple<Long, Long, Float>>()
     var cancelCount = 0
 
-    override fun playHapticChunk(waveform: HapticWaveform) {
-        hapticLoopCount++
+    override fun playWasherTapChunk(chunk: WasherTapChunk) {
+        washerTapChunks.add(chunk)
     }
 
-    override fun playBuzzerChunk(waveform: BuzzerWaveform) {
-        buzzerLoopCount++
+    override fun startDryerSteadyBuzz() {
+        dryerSteadyBuzzStarts++
     }
 
-    override fun playHoldChunk(intensity: Float, mode: OutputMode, durationMs: Long) {
-        holdCalls.add(intensity to mode)
+    override fun playHoldContinuous(intensity: Float) {
+        holdCalls.add(intensity)
     }
 
     override fun playManualPulse(
@@ -77,9 +76,8 @@ private class FakeVibrationOutput : VibrationOutput {
         offMs: Long,
         repeat: Boolean,
         intensity: Float,
-        mode: OutputMode,
     ) {
-        pulseCalls.add(mode)
+        pulseCalls.add(Triple(onMs, offMs, intensity))
     }
 
     override fun cancel() {
@@ -91,7 +89,7 @@ private class FakeVibrationOutput : VibrationOutput {
 class HapticPlaybackControllerTest {
 
     @Test
-    fun cyclePlayback_switchesBetweenHapticAndBuzzerLiveAndStopsOnStopAll() {
+    fun washerPlayback_dispatchesLightTapChunksAndUpdatesOnSpeedChange() {
         val fakeOutput = FakeVibrationOutput()
         var nowMs = 1000L
         val scope = TestScope(UnconfinedTestDispatcher())
@@ -104,28 +102,50 @@ class HapticPlaybackControllerTest {
 
         controller.startCyclePlayback(MachineType.WASHER)
         assertTrue(controller.uiState.value.washer.isPlaying)
-        assertEquals(1, fakeOutput.hapticLoopCount)
-        assertEquals(0, fakeOutput.buzzerLoopCount)
+        assertEquals(1, fakeOutput.washerTapChunks.size)
+        assertEquals(0, fakeOutput.dryerSteadyBuzzStarts)
 
-        // Switching to Buzzer while playing dispatches a buzzer loop immediately
-        controller.setOutputMode(OutputMode.BUZZER)
-        assertEquals(OutputMode.BUZZER, controller.uiState.value.outputMode)
-        assertEquals(1, fakeOutput.buzzerLoopCount)
-
-        // Switching speed re-dispatches in current mode
-        nowMs += 500L
+        // Switching speed re-dispatches washer tap chunk from current position
+        nowMs += 400L
         controller.setSpeed(MachineType.WASHER, SpeedOption.X5)
         assertEquals(SpeedOption.X5, controller.uiState.value.washer.speed)
-        assertEquals(2, fakeOutput.buzzerLoopCount)
+        assertEquals(2, fakeOutput.washerTapChunks.size)
 
-        // Stopping clears playback and cancels motor
         controller.stopAll()
         assertFalse(controller.uiState.value.washer.isPlaying)
         assertTrue(fakeOutput.cancelCount >= 1)
     }
 
     @Test
-    fun manualHoldPadAndPulse_dispatchAndCancelCleanly() {
+    fun dryerPlayback_startsSteadyBuzzOnceAndDoesNotInterruptOnSpeedChange() {
+        val fakeOutput = FakeVibrationOutput()
+        var nowMs = 1000L
+        val scope = TestScope(UnconfinedTestDispatcher())
+        val controller = HapticPlaybackController(
+            traceRepository = FakeTraceRepository(),
+            vibrationOutput = fakeOutput,
+            clockMs = { nowMs },
+            scope = scope,
+        )
+
+        controller.startCyclePlayback(MachineType.DRYER)
+        assertTrue(controller.uiState.value.dryer.isPlaying)
+        assertEquals(1, fakeOutput.dryerSteadyBuzzStarts)
+        assertEquals(0, fakeOutput.washerTapChunks.size)
+
+        // Speed changes update the graph/readouts without interrupting the steady dryer motor
+        nowMs += 500L
+        controller.setSpeed(MachineType.DRYER, SpeedOption.X10)
+        assertEquals(SpeedOption.X10, controller.uiState.value.dryer.speed)
+        assertEquals(1, fakeOutput.dryerSteadyBuzzStarts)
+
+        controller.stopAll()
+        assertFalse(controller.uiState.value.dryer.isPlaying)
+        assertTrue(fakeOutput.cancelCount >= 1)
+    }
+
+    @Test
+    fun manualHoldPadAndPulse_alwaysUseAmplitudeControlAndCancelCleanly() {
         val fakeOutput = FakeVibrationOutput()
         val scope = TestScope(UnconfinedTestDispatcher())
         val controller = HapticPlaybackController(
@@ -137,16 +157,15 @@ class HapticPlaybackControllerTest {
         controller.setManualIntensity(0.8f)
         controller.setHoldPadPressed(true)
         assertTrue(controller.uiState.value.manual.isHoldingPad)
-        assertEquals(0.8f to OutputMode.HAPTIC, fakeOutput.holdCalls.last())
+        assertEquals(0.8f, fakeOutput.holdCalls.last(), 1e-5f)
 
         controller.setHoldPadPressed(false)
         assertFalse(controller.uiState.value.manual.isHoldingPad)
         assertTrue(fakeOutput.cancelCount >= 1)
 
-        controller.setOutputMode(OutputMode.BUZZER)
         controller.togglePulsePattern()
         assertTrue(controller.uiState.value.manual.isPulseRunning)
-        assertEquals(OutputMode.BUZZER, fakeOutput.pulseCalls.last())
+        assertEquals(Triple(250L, 400L, 0.8f), fakeOutput.pulseCalls.last())
 
         controller.stopAll()
         assertFalse(controller.uiState.value.manual.isPulseRunning)

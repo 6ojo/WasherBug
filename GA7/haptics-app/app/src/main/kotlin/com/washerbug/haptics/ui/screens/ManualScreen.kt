@@ -54,11 +54,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.washerbug.haptics.haptics.HapticMapper
 import com.washerbug.haptics.haptics.ManualUiState
-import com.washerbug.haptics.haptics.OutputMode
 import com.washerbug.haptics.ui.components.BackNavButton
 import com.washerbug.haptics.ui.components.CardRadius
 import com.washerbug.haptics.ui.components.ControlRadius
-import com.washerbug.haptics.ui.components.OutputModeSegment
+import com.washerbug.haptics.ui.components.MotorFeelBadge
 import com.washerbug.haptics.ui.components.PlayGlyph
 import com.washerbug.haptics.ui.components.SectionCard
 import com.washerbug.haptics.ui.components.StopGlyph
@@ -74,8 +73,6 @@ private val PadEase = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1.0f)
 @Composable
 fun ManualScreen(
     manual: ManualUiState,
-    outputMode: OutputMode,
-    onOutputModeSelected: (OutputMode) -> Unit,
     onIntensityChanged: (Float) -> Unit,
     onHoldPadChanged: (Boolean) -> Unit,
     onPulseOnTextChanged: (String) -> Unit,
@@ -88,11 +85,7 @@ fun ManualScreen(
 ) {
     val percent = (manual.intensity * 100f).roundToInt()
     val amp = HapticMapper.toHapticAmplitude(manual.intensity)
-    val buzzerPair = HapticMapper.buildHoldBuzzerTimings(manual.intensity)
-    val modeReadout = when (outputMode) {
-        OutputMode.HAPTIC -> "Amplitude $amp / 255"
-        OutputMode.BUZZER -> "Duty cycle ${buzzerPair[1]} ms on / ${buzzerPair[0]} ms off"
-    }
+    val modeReadout = "Amplitude $amp / 255"
 
     Scaffold(
         containerColor = WasherBugColors.OffWhite,
@@ -126,11 +119,7 @@ fun ManualScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     BackNavButton(onClick = onBack)
-                    OutputModeSegment(
-                        mode = outputMode,
-                        onModeSelected = onOutputModeSelected,
-                        compact = true,
-                    )
+                    MotorFeelBadge(text = "Amplitude control")
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -140,7 +129,7 @@ fun ManualScreen(
                         color = WasherBugColors.DeepTeal,
                     )
                     Text(
-                        text = "Direct vibration control in ${outputMode.label} mode",
+                        text = "Direct amplitude-controlled vibration",
                         style = MaterialTheme.typography.bodyMedium,
                         color = WasherBugColors.InkMuted,
                     )

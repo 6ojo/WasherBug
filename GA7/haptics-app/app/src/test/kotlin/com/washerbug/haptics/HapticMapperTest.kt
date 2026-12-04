@@ -29,6 +29,34 @@ class HapticMapperTest {
         ),
     )
 
+    private val tenSecondTrace = VibrationTrace(
+        id = "washer_10s",
+        title = "Washer",
+        phase = "Wash agitation",
+        sourceFile = "washer.txt",
+        sourceLabel = "GA5 test 1",
+        startTimestamp = "11:27:43",
+        endTimestamp = "11:27:53",
+        durationSeconds = 10.0,
+        sampleCount = 11,
+        sampleRateHz = 1.0,
+        minTotalMg = 5.0,
+        maxTotalMg = 22.0,
+        samples = listOf(
+            VibrationSample(0.0, "11:27:43", 4.0, 8.0, 6.0, 16.0, "washing"),
+            VibrationSample(1.0, "11:27:44", 5.0, 9.0, 7.0, 18.0, "washing"),
+            VibrationSample(2.0, "11:27:45", 8.0, 14.0, 10.0, 22.0, "washing"), // sharp peak
+            VibrationSample(3.0, "11:27:46", 4.0, 7.0, 5.0, 12.0, "washing"),
+            VibrationSample(4.0, "11:27:47", 2.0, 3.0, 2.0, 5.0, "washing"),   // sharp minimum
+            VibrationSample(5.0, "11:27:48", 6.0, 10.0, 8.0, 19.5, "washing"),
+            VibrationSample(6.0, "11:27:49", 3.0, 6.0, 5.0, 10.0, "washing"),
+            VibrationSample(7.0, "11:27:50", 2.0, 4.0, 3.0, 6.0, "washing"),
+            VibrationSample(8.0, "11:27:51", 2.0, 4.0, 3.0, 6.5, "washing"),
+            VibrationSample(9.0, "11:27:52", 2.0, 4.0, 3.0, 5.5, "washing"),
+            VibrationSample(10.0, "11:27:53", 2.5, 4.5, 3.0, 7.0, "washing"),
+        ),
+    )
+
     @Test
     fun normalize_mapsMinToZeroAndMaxToOne() {
         assertEquals(0f, HapticMapper.normalize(5.0, 5.0, 25.0), 1e-5f)
@@ -64,46 +92,102 @@ class HapticMapperTest {
     }
 
     @Test
-    fun buildLoopHapticWaveform_uses50msStepsAndScalesWithSpeed() {
-        val x1 = HapticMapper.buildLoopHapticWaveform(testTrace, 0.0, speedMultiplier = 1)
-        val x2 = HapticMapper.buildLoopHapticWaveform(testTrace, 0.0, speedMultiplier = 2)
-        assertEquals(40, x1.timings.size)
-        assertEquals(20, x2.timings.size)
-        assertEquals(x1.timings.size, x1.amplitudes.size)
-        assertTrue(x1.timings.all { it == 50L })
-        assertEquals(0, x1.amplitudes.first())
-        assertTrue(x1.amplitudes.max() == 255)
+    fun washerTapMapping_staysLightAndWithin2To8TapsPerSecond() {
+        val lowRate = HapticMapper.washerTapRateHz(0f)
+        val highRate = HapticMapper.washerTapRateHz(1f)
+        assertTrue(lowRate >= 2.0 && lowRate <= 8.0)
+        assertTrue(highRate >= 2.0 && highRate <= 8.0)
+        assertTrue(highRate > lowRate)
+
+        val lowScale = HapticMapper.washerTapScale(0f)
+        val highScale = HapticMapper.washerTapScale(1f)
+        assertTrue(lowScale in 0.2f..0.6f)
+        assertTrue(highScale in 0.2f..0.6f)
+        assertTrue(highScale > lowScale)
     }
 
     @Test
-    fun buildBuzzerPwmFromIntensities_producesEvenPairsWithExactTotalDuration() {
-        val intensities = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
-        val buzzer = HapticMapper.buildBuzzerPwmFromIntensities(intensities, stepMs = 50L)
-        assertEquals(0, buzzer.timings.size % 2)
-        assertEquals(250L, buzzer.timings.sum())
-        assertTrue(buzzer.timings.all { it >= 0L })
+    fun buildWasherTapChunk_scalesRateAndStrengthFromTraceWithClearGaps() {
+        val strongChunk = HapticMapper.buildWasherTapChunk(
+            trace = tenSecondTrace,
+            startTraceSeconds = 1.5, // around 18..22 mg peak
+            speedMultiplier = 1,
+            chunkTargetMs = 1000L,
+        )
+        val quietChunk = HapticMapper.buildWasherTapChunk(
+            trace = tenSecondTrace,
+            startTraceSeconds = 7.0, // around 5.5..6.5 mg quiet stretch
+            speedMultiplier = 1,
+            chunkTargetMs = 1000L,
+        )
+
+        assertTrue("Strong stretch should tap faster than quiet stretch", strongChunk.events.size > quietChunk.events.size)
+        assertTrue(
+            "Strong stretch should use higher average scale than quiet stretch",
+            strongChunk.events.map { it.scale }.average() > quietChunk.events.map { it.scale }.average(),
+        )
+
+        for (chunk in listOf(strongChunk, quietChunk)) {
+            assertTrue(chunk.events.size in 2..8)
+            assertEquals(0, chunk.events.first().pauseBeforeMs)
+            assertTrue(chunk.events.drop(1).all { it.pauseBeforeMs >= 80 })
+            assertTrue(chunk.events.all { it.scale in 0.2f..0.6f })
+            assertTrue(chunk.events.all { it.fallbackPulseMs in 10L..20L })
+            assertTrue(chunk.events.all { it.fallbackAmplitude in 30..130 })
+            assertTrue(chunk.nextDispatchDelayMs >= 1000L)
+        }
     }
 
     @Test
-    fun buildHoldBuzzerTimings_conveysIntensityViaDutyCycle() {
-        val off = HapticMapper.buildHoldBuzzerTimings(0f)
-        val mid = HapticMapper.buildHoldBuzzerTimings(0.5f)
-        val full = HapticMapper.buildHoldBuzzerTimings(1f)
-        assertEquals(0L, off[1])
-        assertEquals(25L, mid[0])
-        assertEquals(25L, mid[1])
-        assertEquals(0L, full[0])
-        assertEquals(50L, full[1])
+    fun buildHistoryWindow_translatesRigidlyWithoutPeakWobble() {
+        val windowLen = 6.0
+        val t1 = 6.13
+        val t2 = 6.47
+        val t3 = 6.89
+
+        val w1 = HapticMapper.buildHistoryWindow(tenSecondTrace, t1, windowSeconds = windowLen)
+        val w2 = HapticMapper.buildHistoryWindow(tenSecondTrace, t2, windowSeconds = windowLen)
+        val w3 = HapticMapper.buildHistoryWindow(tenSecondTrace, t3, windowSeconds = windowLen)
+
+        // Edges are pinned to x = 0 and x = 1
+        for (w in listOf(w1, w2, w3)) {
+            assertEquals(0f, w.first().xFraction, 1e-6f)
+            assertEquals(1f, w.last().xFraction, 1e-6f)
+        }
+
+        // Peak at t=2.0 (total=22.0) and minimum at t=4.0 (total=5.0) are in all 3 windows
+        // and must retain their exact heights with rigid x-shifts (-dt / windowLen).
+        val peak1 = w1.single { it.totalMg == 22.0 }
+        val peak2 = w2.single { it.totalMg == 22.0 }
+        val peak3 = w3.single { it.totalMg == 22.0 }
+        assertEquals((2.0 - (t1 - windowLen)) / windowLen, peak1.xFraction.toDouble(), 1e-5)
+        assertEquals((2.0 - (t2 - windowLen)) / windowLen, peak2.xFraction.toDouble(), 1e-5)
+        assertEquals((2.0 - (t3 - windowLen)) / windowLen, peak3.xFraction.toDouble(), 1e-5)
+
+        val min1 = w1.single { it.totalMg == 5.0 }
+        val min2 = w2.single { it.totalMg == 5.0 }
+        assertEquals((t2 - t1) / windowLen, (min1.xFraction - min2.xFraction).toDouble(), 1e-5)
     }
 
     @Test
-    fun buildChunks_keepShortHalSafeDurations() {
-        val hapticChunk = HapticMapper.buildHapticChunk(testTrace, 0.0, speedMultiplier = 1)
-        assertEquals(22, hapticChunk.timings.size)
-        assertEquals(1100L, hapticChunk.timings.sum())
+    fun buildHistoryWindow_continuesAcrossLoopWrap() {
+        val windowLen = 5.0
+        // Playhead at t = 1.5 s wraps back into [6.5, 10.0] of the previous loop cycle
+        val w = HapticMapper.buildHistoryWindow(tenSecondTrace, 1.5, windowSeconds = windowLen)
 
-        val buzzerChunk = HapticMapper.buildBuzzerChunk(testTrace, 0.5, speedMultiplier = 1)
-        assertEquals(0, buzzerChunk.timings.size % 2)
-        assertEquals(1000L, buzzerChunk.timings.sum())
+        assertEquals(0f, w.first().xFraction, 1e-6f)
+        assertEquals(1f, w.last().xFraction, 1e-6f)
+
+        // Samples from the end of previous loop (t=7,8,9,10) and start of current loop (t=0,1)
+        // must appear in non-decreasing xFraction order
+        for (i in 1 until w.size) {
+            assertTrue("xFraction must be non-decreasing", w[i].xFraction >= w[i - 1].xFraction)
+        }
+        // Sample at t=9.0 (5.5 mg) is at unwrapped -1.0, windowStart = -3.5 -> x = 2.5 / 5.0 = 0.5
+        val wrappedSample = w.single { it.totalMg == 5.5 }
+        assertEquals(0.5f, wrappedSample.xFraction, 1e-5f)
+        // Sample at t=1.0 (18.0 mg) is at x = (1.0 - (-3.5)) / 5.0 = 0.9
+        val currentLoopSample = w.single { it.totalMg == 18.0 }
+        assertEquals(0.9f, currentLoopSample.xFraction, 1e-5f)
     }
 }

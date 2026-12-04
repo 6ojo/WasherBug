@@ -21,7 +21,7 @@ data class CycleUiState(
     val isPlaying: Boolean = false,
     val speed: SpeedOption = SpeedOption.X1,
     val currentReading: InterpolatedReading,
-    val recentWindow: List<InterpolatedReading>,
+    val recentWindow: List<ChartPoint>,
 )
 
 data class ManualUiState(
@@ -34,7 +34,6 @@ data class ManualUiState(
 )
 
 data class AppUiState(
-    val outputMode: OutputMode = OutputMode.HAPTIC,
     val hardwareInfo: HardwareHapticsInfo,
     val washer: CycleUiState,
     val dryer: CycleUiState,
@@ -53,34 +52,18 @@ class HapticPlaybackController(
     private var activeMachine: MachineType? = null
     private var anchorTraceSeconds: Double = 0.0
     private var anchorWallMs: Long = 0L
-    private var lastMotorDispatchWallMs: Long = 0L
     private var tickerJob: Job? = null
-    private var holdJob: Job? = null
+    private var washerMotorJob: Job? = null
     private var oneShotPulseJob: Job? = null
 
     private val _uiState = MutableStateFlow(
         AppUiState(
-            outputMode = OutputMode.HAPTIC,
             hardwareInfo = vibrationOutput.hardwareInfo,
             washer = initialCycleState(MachineType.WASHER, washerTrace),
             dryer = initialCycleState(MachineType.DRYER, dryerTrace),
         ),
     )
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
-
-    fun setOutputMode(mode: OutputMode) {
-        if (_uiState.value.outputMode == mode) return
-        _uiState.update { it.copy(outputMode = mode) }
-
-        val runningMachine = activeMachine
-        if (runningMachine != null) {
-            restartMotorFromCurrentPosition(runningMachine)
-        } else if (_uiState.value.manual.isHoldingPad) {
-            restartHoldLoop()
-        } else if (_uiState.value.manual.isPulseRunning) {
-            startPulsePattern()
-        }
-    }
 
     fun toggleCyclePlayback(type: MachineType) {
         val current = cycleStateFor(type)
@@ -97,19 +80,28 @@ class HapticPlaybackController(
             stopCyclePlayback()
         }
         val state = cycleStateFor(type)
-        val trace = state.trace
         anchorTraceSeconds = state.currentReading.traceSeconds
         anchorWallMs = clockMs()
         activeMachine = type
 
         updateCycleState(type) { it.copy(isPlaying = true) }
-        dispatchCycleChunk(trace, anchorTraceSeconds, state.speed.multiplier, _uiState.value.outputMode)
+
+        when (type) {
+            MachineType.WASHER -> startWasherTapLoop()
+            MachineType.DRYER -> {
+                washerMotorJob?.cancel()
+                washerMotorJob = null
+                vibrationOutput.startDryerSteadyBuzz()
+            }
+        }
         startTicker(type)
     }
 
     fun stopCyclePlayback() {
         tickerJob?.cancel()
         tickerJob = null
+        washerMotorJob?.cancel()
+        washerMotorJob = null
         val prev = activeMachine
         if (prev != null) {
             val state = cycleStateFor(prev)
@@ -120,7 +112,7 @@ class HapticPlaybackController(
                 it.copy(
                     isPlaying = false,
                     currentReading = reading,
-                    recentWindow = buildHistoryWindow(state.trace, currentSec),
+                    recentWindow = HapticMapper.buildHistoryWindow(state.trace, currentSec),
                 )
             }
         }
@@ -135,7 +127,10 @@ class HapticPlaybackController(
             anchorTraceSeconds = computeCurrentTraceSeconds(prev.trace, prev.speed.multiplier)
             anchorWallMs = clockMs()
             updateCycleState(type) { it.copy(speed = speed) }
-            dispatchCycleChunk(prev.trace, anchorTraceSeconds, speed.multiplier, _uiState.value.outputMode)
+            if (type == MachineType.WASHER) {
+                startWasherTapLoop()
+            }
+            // Dryer runs a constant steady buzz, so speed changes only update the graph/readouts.
         } else {
             updateCycleState(type) { it.copy(speed = speed) }
         }
@@ -145,7 +140,7 @@ class HapticPlaybackController(
         val clamped = intensity.coerceIn(0f, 1f)
         _uiState.update { it.copy(manual = it.manual.copy(intensity = clamped)) }
         if (_uiState.value.manual.isHoldingPad) {
-            restartHoldLoop()
+            vibrationOutput.playHoldContinuous(clamped)
         } else if (_uiState.value.manual.isPulseRunning) {
             startPulsePattern()
         }
@@ -156,10 +151,8 @@ class HapticPlaybackController(
             stopCyclePlayback()
             stopPulsePatternInternal()
             _uiState.update { it.copy(manual = it.manual.copy(isHoldingPad = true)) }
-            restartHoldLoop()
+            vibrationOutput.playHoldContinuous(_uiState.value.manual.intensity)
         } else if (_uiState.value.manual.isHoldingPad) {
-            holdJob?.cancel()
-            holdJob = null
             _uiState.update { it.copy(manual = it.manual.copy(isHoldingPad = false)) }
             vibrationOutput.cancel()
         }
@@ -206,8 +199,6 @@ class HapticPlaybackController(
 
     fun startPulsePattern() {
         stopCyclePlayback()
-        holdJob?.cancel()
-        holdJob = null
         oneShotPulseJob?.cancel()
         val manual = _uiState.value.manual
         val onMs = (manual.pulseOnMsText.toLongOrNull() ?: 250L).coerceIn(20L, 5000L)
@@ -227,7 +218,6 @@ class HapticPlaybackController(
             offMs = offMs,
             repeat = manual.pulseRepeat,
             intensity = manual.intensity,
-            mode = _uiState.value.outputMode,
         )
         if (!manual.pulseRepeat) {
             oneShotPulseJob = scope.launch {
@@ -245,8 +235,8 @@ class HapticPlaybackController(
     fun stopAll() {
         tickerJob?.cancel()
         tickerJob = null
-        holdJob?.cancel()
-        holdJob = null
+        washerMotorJob?.cancel()
+        washerMotorJob = null
         oneShotPulseJob?.cancel()
         oneShotPulseJob = null
         activeMachine = null
@@ -260,28 +250,24 @@ class HapticPlaybackController(
         vibrationOutput.cancel()
     }
 
-    private fun restartHoldLoop() {
-        holdJob?.cancel()
-        val intensity = _uiState.value.manual.intensity
-        val mode = _uiState.value.outputMode
-        vibrationOutput.playHoldChunk(intensity, mode, HOLD_CHUNK_DURATION_MS)
-        holdJob = scope.launch {
-            while (isActive && _uiState.value.manual.isHoldingPad) {
-                delay(HOLD_REFRESH_INTERVAL_MS)
-                if (_uiState.value.manual.isHoldingPad) {
-                    vibrationOutput.playHoldChunk(
-                        _uiState.value.manual.intensity,
-                        _uiState.value.outputMode,
-                        HOLD_CHUNK_DURATION_MS,
-                    )
-                }
+    private fun startWasherTapLoop() {
+        washerMotorJob?.cancel()
+        washerMotorJob = scope.launch {
+            while (isActive && activeMachine == MachineType.WASHER) {
+                val state = cycleStateFor(MachineType.WASHER)
+                val traceSec = computeCurrentTraceSeconds(state.trace, state.speed.multiplier)
+                val chunk = HapticMapper.buildWasherTapChunk(
+                    trace = state.trace,
+                    startTraceSeconds = traceSec,
+                    speedMultiplier = state.speed.multiplier,
+                )
+                vibrationOutput.playWasherTapChunk(chunk)
+                delay(chunk.nextDispatchDelayMs)
             }
         }
     }
 
     private fun stopManualOutputs() {
-        holdJob?.cancel()
-        holdJob = null
         oneShotPulseJob?.cancel()
         oneShotPulseJob = null
         _uiState.update {
@@ -295,42 +281,6 @@ class HapticPlaybackController(
         _uiState.update { it.copy(manual = it.manual.copy(isPulseRunning = false)) }
     }
 
-    private fun restartMotorFromCurrentPosition(type: MachineType) {
-        val state = cycleStateFor(type)
-        anchorTraceSeconds = computeCurrentTraceSeconds(state.trace, state.speed.multiplier)
-        anchorWallMs = clockMs()
-        dispatchCycleChunk(state.trace, anchorTraceSeconds, state.speed.multiplier, _uiState.value.outputMode)
-    }
-
-    private fun dispatchCycleChunk(
-        trace: VibrationTrace,
-        startTraceSec: Double,
-        speedMultiplier: Int,
-        mode: OutputMode,
-    ) {
-        lastMotorDispatchWallMs = clockMs()
-        when (mode) {
-            OutputMode.HAPTIC -> {
-                val chunk = HapticMapper.buildHapticChunk(
-                    trace = trace,
-                    startTraceSeconds = startTraceSec,
-                    speedMultiplier = speedMultiplier,
-                    steps = HAPTIC_CHUNK_STEPS,
-                )
-                vibrationOutput.playHapticChunk(chunk)
-            }
-            OutputMode.BUZZER -> {
-                val chunk = HapticMapper.buildBuzzerChunk(
-                    trace = trace,
-                    startTraceSeconds = startTraceSec,
-                    speedMultiplier = speedMultiplier,
-                    steps = BUZZER_CHUNK_STEPS,
-                )
-                vibrationOutput.playBuzzerChunk(chunk)
-            }
-        }
-    }
-
     private fun startTicker(type: MachineType) {
         tickerJob?.cancel()
         tickerJob = scope.launch {
@@ -340,19 +290,11 @@ class HapticPlaybackController(
                 val state = cycleStateFor(type)
                 val traceSec = computeCurrentTraceSeconds(state.trace, state.speed.multiplier)
                 val reading = HapticMapper.sampleAt(state.trace, traceSec)
-                val window = buildHistoryWindow(state.trace, traceSec)
+                val window = HapticMapper.buildHistoryWindow(state.trace, traceSec)
                 updateCycleState(type) {
                     it.copy(
                         currentReading = reading,
                         recentWindow = window,
-                    )
-                }
-                if (clockMs() - lastMotorDispatchWallMs >= MOTOR_CHUNK_INTERVAL_MS) {
-                    dispatchCycleChunk(
-                        trace = state.trace,
-                        startTraceSec = traceSec,
-                        speedMultiplier = state.speed.multiplier,
-                        mode = _uiState.value.outputMode,
                     )
                 }
             }
@@ -388,29 +330,11 @@ class HapticPlaybackController(
             isPlaying = false,
             speed = SpeedOption.X1,
             currentReading = startReading,
-            recentWindow = buildHistoryWindow(trace, 0.0),
+            recentWindow = HapticMapper.buildHistoryWindow(trace, 0.0),
         )
     }
 
-    private fun buildHistoryWindow(
-        trace: VibrationTrace,
-        currentTraceSec: Double,
-        windowSeconds: Double = 30.0,
-        points: Int = 90,
-    ): List<InterpolatedReading> {
-        val step = windowSeconds / (points - 1).coerceAtLeast(1)
-        return List(points) { idx ->
-            val offset = -windowSeconds + idx * step
-            HapticMapper.sampleAt(trace, currentTraceSec + offset)
-        }
-    }
-
     companion object {
-        private const val UI_TICK_MS = 50L
-        private const val MOTOR_CHUNK_INTERVAL_MS = 950L
-        private const val HAPTIC_CHUNK_STEPS = 22 // 1100 ms at 50 ms/step (150 ms overlap)
-        private const val BUZZER_CHUNK_STEPS = 20 // 1000 ms at 50 ms/step
-        private const val HOLD_CHUNK_DURATION_MS = 1150L
-        private const val HOLD_REFRESH_INTERVAL_MS = 950L
+        private const val UI_TICK_MS = 33L
     }
 }

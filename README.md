@@ -15,7 +15,7 @@ a magnet-mounted laundry status sensor and a web demo for northern arizona unive
 - simplified the classifier from five cycle labels to three stack states: idle, washing, and drying. added a bump guard to skip spikes from handling or door slams.
 - built a static html, css, and javascript demo covering **8 laundry rooms, 16 stacks, and 32 machines**, with room-level availability, elapsed timers, and offline states.
 - prototyped the resident workflow from claiming a load to seeing a simulated completion text or sending a private nudge with a 10-minute cooldown.
-- built a kotlin and jetpack compose app that plays recorded washer and dryer vibration patterns on an android phone.
+- built a kotlin and jetpack compose app that pairs recorded washer and dryer traces with distinct phone vibration patterns.
 
 ## design and hardware
 
@@ -27,9 +27,9 @@ the final design review valued the prototype parts at **$35.00**, including hard
 
 ## development timeline
 
-the original project repo recorded **20 commits** from the first sensor sketch through the final design review materials and haptics app (nov 20 to dec 4, 2026). the chart groups commits in the private repo's main-branch history by day in arizona time.
+the original project repo recorded **22 commits** from the first sensor sketch through the final design review materials and haptics app (nov 20 to dec 4, 2026). the chart groups commits in the private repo's main-branch history by day in arizona time.
 
-![daily washerbug git activity from november 20 to december 4, 2026. 13 non-merge commits and 7 merge commits, with activity peaking at 5 commits on november 29.](media/development-timeline.svg)
+![daily washerbug git activity from november 20 to december 4, 2026. 14 non-merge commits and 8 merge commits, with activity peaking at 5 commits on november 29 and december 4.](media/development-timeline.svg)
 
 ## physical test results
 
@@ -58,19 +58,20 @@ python -m http.server 8080 --directory GA7/demo-site
 
 ## android haptics demo
 
-washerbug haptics plays recorded vibration from the arduino node through a phone's vibration motor. it uses the ga5 washer-agitation log and the ga6 dryer log, with calibration windows and handling spikes removed. the app scales each trace across the motor's output range, so the strength you feel is relative to that recording.
+washerbug haptics replays the arduino node's recorded washer and dryer data on android. the motor patterns are designed for the demo and use android's alarm vibration setting. the graph and readouts show the original logged measurements.
 
-- **washer and dryer replay.** loop at 1x, 2x, 5x, or 10x and follow the scrolling x, y, z, and total vibration traces in milli-g alongside the classifier's logged label.
-- **two motor modes.** haptic varies motor amplitude on supported phones. buzzer uses on/off pulses and represents intensity through pulse duty cycle.
-- **manual controls.** set intensity, hold the vibration pad, or set the on/off times for a pulse pattern.
+- **washer.** light haptic taps get faster and stronger as logged vibration increases. the app uses android tick primitives where supported.
+- **dryer.** a steady buzz runs at full requested strength while the recorded dryer trace scrolls.
+- **trace replay.** scrolls the x, y, z, and total vibration samples at their logged timestamps, alongside the classifier label. both cycles loop at 1x, 2x, 5x, or 10x.
+- **manual controls.** set intensity, hold the vibration pad, or program an on/off pulse pattern.
 
 <p>
-  <img src="GA7/haptics-app/shots/01-home.png" height="260" alt="washerbug haptics home with a motor mode toggle and washer, dryer, and manual screens">
-  <img src="GA7/haptics-app/shots/02-washer-playing.png" height="260" alt="washer replay showing a scrolling vibration trace and the logged washing label">
-  <img src="GA7/haptics-app/shots/04-manual.png" height="260" alt="manual intensity slider, hold-to-vibrate pad, and pulse controls">
+  <img src="GA7/haptics-app/shots/01-home.png" height="260" alt="washerbug haptics home with washer, dryer, and manual controls">
+  <img src="GA7/haptics-app/shots/02-washer-playing.png" height="260" alt="washer replay showing the logged washing label, vibration trace, and tap rate">
+  <img src="GA7/haptics-app/shots/03-dryer-playing.png" height="260" alt="dryer replay showing the logged drying label, vibration trace, and steady buzz status">
 </p>
 
-the team built, installed, and ran the app on a pixel 10 pro with no observed crashes. hands-on evaluation of vibration feel is pending. [android source, build instructions, and trace extraction](GA7/haptics-app/README.md) · [dryer replay screenshot](GA7/haptics-app/shots/03-dryer-playing.png)
+the screenshots are from the android emulator. the team checked the tap and buzz commands in the pixel 10 pro's vibration log. hands-on evaluation of vibration feel is pending. [android source, build instructions, and trace extraction](GA7/haptics-app/README.md) · [manual controls screenshot](GA7/haptics-app/shots/04-manual.png)
 
 ## build and replay
 

@@ -46,13 +46,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.washerbug.haptics.R
 import com.washerbug.haptics.haptics.AppUiState
-import com.washerbug.haptics.haptics.OutputMode
 import com.washerbug.haptics.ui.components.CardRadius
 import com.washerbug.haptics.ui.components.ChevronRightGlyph
 import com.washerbug.haptics.ui.components.DryerGlyph
 import com.washerbug.haptics.ui.components.ManualGlyph
-import com.washerbug.haptics.ui.components.OutputModeSegment
-import com.washerbug.haptics.ui.components.SectionCard
 import com.washerbug.haptics.ui.components.WasherGlyph
 import com.washerbug.haptics.ui.components.pressScale
 import com.washerbug.haptics.ui.theme.LocalReducedMotion
@@ -64,7 +61,6 @@ private val CardEase = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1.0f)
 @Composable
 fun HomeScreen(
     state: AppUiState,
-    onOutputModeSelected: (OutputMode) -> Unit,
     onOpenWasher: () -> Unit,
     onOpenDryer: () -> Unit,
     onOpenManual: () -> Unit,
@@ -99,18 +95,11 @@ fun HomeScreen(
                     HomeHeader()
                 }
 
-                item(span = { GridItemSpan(columns) }) {
-                    OutputModeCard(
-                        state = state,
-                        onOutputModeSelected = onOutputModeSelected,
-                    )
-                }
-
                 item {
                     val wTrace = state.washer.trace
                     HomeModeCard(
                         title = "Washer",
-                        subtitle = "Wash agitation from ${wTrace.sourceLabel}",
+                        subtitle = "Light haptic taps · ${wTrace.sourceLabel}",
                         meta = String.format(
                             Locale.US,
                             "%s · %d s · %.1f–%.1f mg",
@@ -129,7 +118,7 @@ fun HomeScreen(
                     val dTrace = state.dryer.trace
                     HomeModeCard(
                         title = "Dryer",
-                        subtitle = "Drying tumble from ${dTrace.sourceLabel}",
+                        subtitle = "Strong steady buzz · ${dTrace.sourceLabel}",
                         meta = String.format(
                             Locale.US,
                             "%s · %d s · %.1f–%.1f mg",
@@ -148,7 +137,7 @@ fun HomeScreen(
                     HomeModeCard(
                         title = "Manual",
                         subtitle = "Hold-to-vibrate pad and pulse pattern generator",
-                        meta = "Intensity 0–100% · On/off pulse timing",
+                        meta = "Amplitude 0–255 · On/off pulse timing",
                         actionLabel = "Open manual",
                         icon = { ManualGlyph(WasherBugColors.DeepTeal, size = 28.dp) },
                         onClick = onOpenManual,
@@ -178,66 +167,6 @@ private fun HomeHeader() {
             style = MaterialTheme.typography.bodyLarge,
             color = WasherBugColors.InkMuted,
         )
-    }
-}
-
-@Composable
-private fun OutputModeCard(
-    state: AppUiState,
-    onOutputModeSelected: (OutputMode) -> Unit,
-) {
-    val hw = state.hardwareInfo
-    val capabilityLine = when {
-        !hw.hasVibrator -> "${hw.deviceLabel} · No vibration motor reported"
-        hw.supportsEnvelopeEffects -> "${hw.deviceLabel} · Amplitude & envelope API"
-        hw.hasAmplitudeControl -> "${hw.deviceLabel} · Amplitude control"
-        else -> "${hw.deviceLabel} · On/off motor only"
-    }
-
-    SectionCard {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Motor output mode",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = WasherBugColors.Ink,
-                )
-                Text(
-                    text = state.outputMode.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = WasherBugColors.DeepTeal,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(WasherBugColors.PaleTeal)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-
-            OutputModeSegment(
-                mode = state.outputMode,
-                onModeSelected = onOutputModeSelected,
-                compact = false,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Text(
-                text = state.outputMode.description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = WasherBugColors.Ink,
-            )
-            Text(
-                text = capabilityLine,
-                style = MaterialTheme.typography.labelSmall,
-                color = WasherBugColors.InkMuted,
-            )
-        }
     }
 }
 

@@ -24,7 +24,6 @@ import com.washerbug.haptics.haptics.CycleUiState
 import com.washerbug.haptics.haptics.HapticMapper
 import com.washerbug.haptics.haptics.HapticPlaybackController
 import com.washerbug.haptics.haptics.HardwareHapticsInfo
-import com.washerbug.haptics.haptics.OutputMode
 import com.washerbug.haptics.haptics.SystemVibratorOutput
 import com.washerbug.haptics.navigation.AppRoute
 import com.washerbug.haptics.ui.screens.CycleSimScreen
@@ -89,7 +88,6 @@ fun WasherBugHapticsApp(controller: HapticPlaybackController) {
                 is AppRoute.Home -> NavEntry(route) {
                     HomeScreen(
                         state = state,
-                        onOutputModeSelected = controller::setOutputMode,
                         onOpenWasher = {
                             controller.stopAll()
                             backStack.add(AppRoute.Washer)
@@ -108,8 +106,6 @@ fun WasherBugHapticsApp(controller: HapticPlaybackController) {
                 is AppRoute.Washer -> NavEntry(route) {
                     CycleSimScreen(
                         cycleState = state.washer,
-                        outputMode = state.outputMode,
-                        onOutputModeSelected = controller::setOutputMode,
                         onTogglePlay = { controller.toggleCyclePlayback(MachineType.WASHER) },
                         onSpeedSelected = { speed -> controller.setSpeed(MachineType.WASHER, speed) },
                         onBack = { navigateBack() },
@@ -119,8 +115,6 @@ fun WasherBugHapticsApp(controller: HapticPlaybackController) {
                 is AppRoute.Dryer -> NavEntry(route) {
                     CycleSimScreen(
                         cycleState = state.dryer,
-                        outputMode = state.outputMode,
-                        onOutputModeSelected = controller::setOutputMode,
                         onTogglePlay = { controller.toggleCyclePlayback(MachineType.DRYER) },
                         onSpeedSelected = { speed -> controller.setSpeed(MachineType.DRYER, speed) },
                         onBack = { navigateBack() },
@@ -130,8 +124,6 @@ fun WasherBugHapticsApp(controller: HapticPlaybackController) {
                 is AppRoute.Manual -> NavEntry(route) {
                     ManualScreen(
                         manual = state.manual,
-                        outputMode = state.outputMode,
-                        onOutputModeSelected = controller::setOutputMode,
                         onIntensityChanged = controller::setManualIntensity,
                         onHoldPadChanged = controller::setHoldPadPressed,
                         onPulseOnTextChanged = controller::setPulseOnMsText,
@@ -175,17 +167,22 @@ private fun HomeScreenPreview() {
         samples = listOf(sample),
     )
     val reading = HapticMapper.sampleAt(trace, 0.0)
-    val cycle = CycleUiState(MachineType.WASHER, trace, false, currentReading = reading, recentWindow = listOf(reading))
+    val window = HapticMapper.buildHistoryWindow(trace, 0.0)
+    val cycle = CycleUiState(MachineType.WASHER, trace, false, currentReading = reading, recentWindow = window)
     val previewState = AppUiState(
-        outputMode = OutputMode.HAPTIC,
-        hardwareInfo = HardwareHapticsInfo(true, true, true, "Pixel 10 Pro"),
+        hardwareInfo = HardwareHapticsInfo(
+            hasVibrator = true,
+            hasAmplitudeControl = true,
+            supportsCompositionPrimitives = true,
+            supportsEnvelopeEffects = true,
+            deviceLabel = "Pixel 10 Pro",
+        ),
         washer = cycle,
         dryer = cycle.copy(machineType = MachineType.DRYER),
     )
     WasherBugTheme {
         HomeScreen(
             state = previewState,
-            onOutputModeSelected = {},
             onOpenWasher = {},
             onOpenDryer = {},
             onOpenManual = {},

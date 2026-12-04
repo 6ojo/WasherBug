@@ -1,7 +1,6 @@
 package com.washerbug.haptics.haptics
 
 import com.washerbug.haptics.data.VibrationTrace
-import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -17,20 +16,52 @@ data class InterpolatedReading(
     val label: String,
 )
 
-data class HapticWaveform(
-    val timings: LongArray,
-    val amplitudes: IntArray,
+/**
+ * A single vertex in the scrolling vibration chart window, positioned by its true
+ * trace timestamp relative to the window bounds so the curve translates rigidly left.
+ */
+data class ChartPoint(
+    val xFraction: Float,
+    val xMg: Double,
+    val yMg: Double,
+    val zMg: Double,
+    val totalMg: Double,
 )
 
-data class BuzzerWaveform(
-    val timings: LongArray,
+enum class WasherTapKind(val nominalDurationMs: Long) {
+    TICK(5L),
+    LOW_TICK(12L),
+}
+
+data class WasherTapEvent(
+    val pauseBeforeMs: Int,
+    val scale: Float,
+    val kind: WasherTapKind,
+    val fallbackPulseMs: Long,
+    val fallbackAmplitude: Int,
+)
+
+data class WasherTapChunk(
+    val events: List<WasherTapEvent>,
+    val nextDispatchDelayMs: Long,
 )
 
 object HapticMapper {
-    const val DEFAULT_STEP_MS: Long = 50L
-    const val MIN_BUZZER_PULSE_MS: Long = 8L
+    const val DEFAULT_WINDOW_SECONDS: Double = 30.0
+    const val WASHER_CHUNK_TARGET_MS: Long = 1000L
+    const val WASHER_MIN_TAPS_PER_SEC: Double = 2.0
+    const val WASHER_MAX_TAPS_PER_SEC: Double = 7.5
+    const val WASHER_MIN_PRIMITIVE_SCALE: Float = 0.22f
+    const val WASHER_MAX_PRIMITIVE_SCALE: Float = 0.55f
+    const val DRYER_CONTINUOUS_STEP_MS: Long = 60_000L
+    const val DRYER_AMPLITUDE: Int = 255
+
     private const val SILENCE_THRESHOLD: Float = 0.015f
     private const val MIN_ACTIVE_AMPLITUDE: Int = 20
+    private const val FALLBACK_MIN_PULSE_MS: Long = 12L
+    private const val FALLBACK_MAX_PULSE_MS: Long = 18L
+    private const val FALLBACK_MIN_AMPLITUDE: Int = 42
+    private const val FALLBACK_MAX_AMPLITUDE: Int = 115
 
     /**
      * Normalizes a sample's total_mg to [0f, 1f] using the trace's min and max bounds.
@@ -99,225 +130,167 @@ object HapticMapper {
     }
 
     /**
-     * Maps normalized [0f, 1f] intensity to Android VibrationEffect amplitude [0, 255].
-     * Near-zero values map to 0 (motor off); active values ramp smoothly from
-     * MIN_ACTIVE_AMPLITUDE..255 so quiet fluctuations remain tactile on an LRA.
+     * Builds the visible chart window ending at [currentTraceSec] using exact logged sample
+     * coordinates plus interpolated edge points at windowStart (x=0) and the playhead (x=1).
+     * Because interior samples stay at their true trace times, peaks translate rigidly left
+     * without clipping or wobbling as the playhead advances across frames or wraps the loop.
+     */
+    fun buildHistoryWindow(
+        trace: VibrationTrace,
+        currentTraceSec: Double,
+        windowSeconds: Double = DEFAULT_WINDOW_SECONDS,
+    ): List<ChartPoint> {
+        require(trace.samples.isNotEmpty()) { "Trace ${trace.id} has no samples" }
+        val safeWindow = windowSeconds.coerceAtLeast(1e-3)
+        val samples = trace.samples
+        if (samples.size == 1) {
+            val s = samples[0]
+            return listOf(
+                ChartPoint(0f, s.x, s.y, s.z, s.total),
+                ChartPoint(1f, s.x, s.y, s.z, s.total),
+            )
+        }
+
+        val duration = trace.durationSeconds.takeIf { it > 0.0 }
+            ?: samples.last().t.takeIf { it > 0.0 }
+            ?: 1.0
+        val windowEnd = ((currentTraceSec % duration) + duration) % duration
+        val windowStart = windowEnd - safeWindow
+
+        val points = ArrayList<ChartPoint>(48)
+
+        // Exact intersection with the left edge so the line doesn't pop in/out
+        val leftEdge = sampleAt(trace, windowStart)
+        points.add(
+            ChartPoint(
+                xFraction = 0f,
+                xMg = leftEdge.xMg,
+                yMg = leftEdge.yMg,
+                zMg = leftEdge.zMg,
+                totalMg = leftEdge.totalMg,
+            ),
+        )
+
+        // All logged samples strictly inside (windowStart, windowEnd), across any loop wrap
+        val kStart = floor(windowStart / duration).toInt()
+        val kEnd = floor(windowEnd / duration).toInt()
+        val eps = 1e-6
+        for (k in kStart..kEnd) {
+            val cycleOffset = k * duration
+            for (s in samples) {
+                val unwrappedTime = cycleOffset + s.t
+                if (unwrappedTime > windowStart + eps && unwrappedTime < windowEnd - eps) {
+                    val xFrac = ((unwrappedTime - windowStart) / safeWindow).toFloat().coerceIn(0f, 1f)
+                    points.add(
+                        ChartPoint(
+                            xFraction = xFrac,
+                            xMg = s.x,
+                            yMg = s.y,
+                            zMg = s.z,
+                            totalMg = s.total,
+                        ),
+                    )
+                }
+            }
+        }
+
+        // Interpolated live point at the right-edge playhead
+        val rightEdge = sampleAt(trace, windowEnd)
+        points.add(
+            ChartPoint(
+                xFraction = 1f,
+                xMg = rightEdge.xMg,
+                yMg = rightEdge.yMg,
+                zMg = rightEdge.zMg,
+                totalMg = rightEdge.totalMg,
+            ),
+        )
+
+        return points
+    }
+
+    /**
+     * Maps normalized washer intensity [0f, 1f] to discrete tap rate (2.0..7.5 taps/s).
+     */
+    fun washerTapRateHz(normalized: Float): Double {
+        val clamped = normalized.coerceIn(0f, 1f).toDouble()
+        return WASHER_MIN_TAPS_PER_SEC + clamped * (WASHER_MAX_TAPS_PER_SEC - WASHER_MIN_TAPS_PER_SEC)
+    }
+
+    /**
+     * Maps normalized washer intensity [0f, 1f] to light haptic primitive scale (0.22..0.55).
+     */
+    fun washerTapScale(normalized: Float): Float {
+        val clamped = normalized.coerceIn(0f, 1f)
+        return WASHER_MIN_PRIMITIVE_SCALE + clamped * (WASHER_MAX_PRIMITIVE_SCALE - WASHER_MIN_PRIMITIVE_SCALE)
+    }
+
+    /**
+     * Builds a ~1 s sequence of discrete light haptic taps driven by the logged washer trace.
+     * Higher total mg increases tap frequency (2.0..7.5 taps/s) and primitive scale (0.22..0.55)
+     * while preserving clear silent gaps between taps so it never blurs into a buzz.
+     */
+    fun buildWasherTapChunk(
+        trace: VibrationTrace,
+        startTraceSeconds: Double,
+        speedMultiplier: Int,
+        chunkTargetMs: Long = WASHER_CHUNK_TARGET_MS,
+    ): WasherTapChunk {
+        val speed = speedMultiplier.coerceAtLeast(1)
+        val safeTarget = chunkTargetMs.coerceAtLeast(250L)
+        val events = ArrayList<WasherTapEvent>(10)
+
+        var cursorMs = 0L
+        var prevTapDurationMs = 0L
+
+        while (cursorMs < safeTarget) {
+            val traceSec = startTraceSeconds + (cursorMs / 1000.0) * speed.toDouble()
+            val n = sampleAt(trace, traceSec).normalized
+            val rateHz = washerTapRateHz(n)
+            val intervalMs = (1000.0 / rateHz).roundToLong().coerceIn(125L, 500L)
+            val scale = washerTapScale(n)
+            val kind = if (n >= 0.45f) WasherTapKind.LOW_TICK else WasherTapKind.TICK
+            val fallbackPulseMs = (FALLBACK_MIN_PULSE_MS + n * (FALLBACK_MAX_PULSE_MS - FALLBACK_MIN_PULSE_MS))
+                .roundToLong()
+                .coerceIn(FALLBACK_MIN_PULSE_MS, FALLBACK_MAX_PULSE_MS)
+            val fallbackAmp = (FALLBACK_MIN_AMPLITUDE + n * (FALLBACK_MAX_AMPLITUDE - FALLBACK_MIN_AMPLITUDE))
+                .roundToInt()
+                .coerceIn(FALLBACK_MIN_AMPLITUDE, FALLBACK_MAX_AMPLITUDE)
+
+            val pauseBeforeMs = if (events.isEmpty()) {
+                0
+            } else {
+                (cursorMs - prevTapDurationMs).coerceAtLeast(80L).toInt()
+            }
+            events.add(
+                WasherTapEvent(
+                    pauseBeforeMs = pauseBeforeMs,
+                    scale = scale,
+                    kind = kind,
+                    fallbackPulseMs = fallbackPulseMs,
+                    fallbackAmplitude = fallbackAmp,
+                ),
+            )
+            prevTapDurationMs = cursorMs + kind.nominalDurationMs
+            cursorMs += intervalMs
+        }
+
+        val nextDelayMs = cursorMs.coerceAtLeast(250L)
+        return WasherTapChunk(
+            events = events,
+            nextDispatchDelayMs = nextDelayMs,
+        )
+    }
+
+    /**
+     * Maps normalized [0f, 1f] intensity to Android VibrationEffect amplitude [0, 255]
+     * for Manual amplitude-controlled playback.
      */
     fun toHapticAmplitude(normalized: Float): Int {
         val clamped = normalized.coerceIn(0f, 1f)
         if (clamped < SILENCE_THRESHOLD) return 0
         val scaled = MIN_ACTIVE_AMPLITUDE + (clamped * (255 - MIN_ACTIVE_AMPLITUDE))
         return scaled.roundToInt().coerceIn(1, 255)
-    }
-
-    /**
-     * Builds a short 50 ms interpolated haptic chunk (default 22 steps = 1100 ms) starting at
-     * [startTraceSeconds] for `VibrationEffect.createWaveform(timings, amplitudes, -1)`.
-     * Short chunks stay well within Android Vibrator HAL maximum single-segment duration limits.
-     */
-    fun buildHapticChunk(
-        trace: VibrationTrace,
-        startTraceSeconds: Double,
-        speedMultiplier: Int,
-        stepMs: Long = DEFAULT_STEP_MS,
-        steps: Int = 22,
-    ): HapticWaveform {
-        val intensities = sampleChunkIntensities(trace, startTraceSeconds, speedMultiplier, stepMs, steps)
-        val timings = LongArray(intensities.size) { stepMs }
-        val amplitudes = IntArray(intensities.size) { i -> toHapticAmplitude(intensities[i]) }
-        return HapticWaveform(timings = timings, amplitudes = amplitudes)
-    }
-
-    /**
-     * Builds a short on/off PWM buzzer chunk (default 20 steps = 1000 ms) starting at
-     * [startTraceSeconds] for `VibrationEffect.createWaveform(timings, -1)`.
-     */
-    fun buildBuzzerChunk(
-        trace: VibrationTrace,
-        startTraceSeconds: Double,
-        speedMultiplier: Int,
-        stepMs: Long = DEFAULT_STEP_MS,
-        steps: Int = 20,
-    ): BuzzerWaveform {
-        val intensities = sampleChunkIntensities(trace, startTraceSeconds, speedMultiplier, stepMs, steps)
-        return buildBuzzerPwmFromIntensities(intensities, stepMs)
-    }
-
-    /**
-     * Builds a full-loop 50 ms interpolated haptic waveform starting at [startTraceSeconds].
-     */
-    fun buildLoopHapticWaveform(
-        trace: VibrationTrace,
-        startTraceSeconds: Double,
-        speedMultiplier: Int,
-        stepMs: Long = DEFAULT_STEP_MS,
-    ): HapticWaveform {
-        val intensities = sampleLoopIntensities(trace, startTraceSeconds, speedMultiplier, stepMs)
-        val timings = LongArray(intensities.size) { stepMs }
-        val amplitudes = IntArray(intensities.size) { i -> toHapticAmplitude(intensities[i]) }
-        return HapticWaveform(timings = timings, amplitudes = amplitudes)
-    }
-
-    /**
-     * Builds a full-loop on/off PWM buzzer waveform starting at [startTraceSeconds],
-     * using timings only (even indices = off ms, odd indices = on ms) for
-     * `VibrationEffect.createWaveform(timings, 0)`.
-     */
-    fun buildLoopBuzzerWaveform(
-        trace: VibrationTrace,
-        startTraceSeconds: Double,
-        speedMultiplier: Int,
-        stepMs: Long = DEFAULT_STEP_MS,
-    ): BuzzerWaveform {
-        val intensities = sampleLoopIntensities(trace, startTraceSeconds, speedMultiplier, stepMs)
-        return buildBuzzerPwmFromIntensities(intensities, stepMs)
-    }
-
-    /**
-     * Converts a sequence of normalized intensities [0..1] into alternating [off, on, off, on...]
-     * millisecond durations with no amplitude control (plain pager/buzzer PWM).
-     */
-    fun buildBuzzerPwmFromIntensities(
-        intensities: FloatArray,
-        stepMs: Long = DEFAULT_STEP_MS,
-    ): BuzzerWaveform {
-        if (intensities.isEmpty()) {
-            return BuzzerWaveform(longArrayOf(stepMs, 0L))
-        }
-        val out = ArrayList<Long>(intensities.size * 2)
-        for (raw in intensities) {
-            val p = raw.coerceIn(0f, 1f)
-            val onMs: Long
-            val offMs: Long
-            when {
-                p < 0.05f -> {
-                    onMs = 0L
-                    offMs = stepMs
-                }
-                p > 0.95f -> {
-                    onMs = stepMs
-                    offMs = 0L
-                }
-                else -> {
-                    val computedOn = (p * stepMs).roundToLong()
-                        .coerceIn(MIN_BUZZER_PULSE_MS, stepMs - MIN_BUZZER_PULSE_MS)
-                    onMs = computedOn
-                    offMs = stepMs - computedOn
-                }
-            }
-            appendOffOnPair(out, offMs, onMs)
-        }
-        // Guarantee even length [off, on, ...] with at least one pair
-        if (out.isEmpty()) {
-            out.add(stepMs)
-            out.add(0L)
-        } else if (out.size % 2 != 0) {
-            out.add(0L)
-        }
-        return BuzzerWaveform(out.toLongArray())
-    }
-
-    /**
-     * Builds a short looping on/off timing array for continuous manual buzzer hold at [intensity].
-     */
-    fun buildHoldBuzzerTimings(
-        intensity: Float,
-        periodMs: Long = DEFAULT_STEP_MS,
-    ): LongArray {
-        val p = intensity.coerceIn(0f, 1f)
-        if (p < 0.05f) return longArrayOf(periodMs, 0L)
-        if (p > 0.95f) return longArrayOf(0L, periodMs)
-        val onMs = (p * periodMs).roundToLong()
-            .coerceIn(MIN_BUZZER_PULSE_MS, periodMs - MIN_BUZZER_PULSE_MS)
-        val offMs = periodMs - onMs
-        return longArrayOf(offMs, onMs)
-    }
-
-    /**
-     * Builds a buzzer PWM pulse pattern: [onMs] modulated at [intensity]'s duty cycle,
-     * followed by [offMs] silence.
-     */
-    fun buildManualBuzzerPulseTimings(
-        onMs: Long,
-        offMs: Long,
-        intensity: Float,
-        stepMs: Long = DEFAULT_STEP_MS,
-    ): LongArray {
-        val safeOn = onMs.coerceAtLeast(20L)
-        val safeOff = offMs.coerceAtLeast(0L)
-        val p = intensity.coerceIn(0f, 1f)
-        if (p < 0.05f) return longArrayOf(safeOn + safeOff, 0L)
-        if (p > 0.95f) return longArrayOf(0L, safeOn, safeOff, 0L)
-
-        val steps = ceil(safeOn.toDouble() / stepMs.toDouble()).toInt().coerceAtLeast(1)
-        val out = ArrayList<Long>(steps * 2 + 2)
-        var remaining = safeOn
-        for (i in 0 until steps) {
-            val slice = minOf(stepMs, remaining)
-            remaining -= slice
-            val sliceOn = (p * slice).roundToLong()
-                .coerceIn(minOf(MIN_BUZZER_PULSE_MS, slice), slice)
-            val sliceOff = (slice - sliceOn).coerceAtLeast(0L)
-            appendOffOnPair(out, sliceOff, sliceOn)
-        }
-        if (safeOff > 0L) {
-            appendOffOnPair(out, safeOff, 0L)
-        }
-        if (out.size % 2 != 0) {
-            out.add(0L)
-        }
-        return out.toLongArray()
-    }
-
-    private fun sampleChunkIntensities(
-        trace: VibrationTrace,
-        startTraceSeconds: Double,
-        speedMultiplier: Int,
-        stepMs: Long,
-        steps: Int,
-    ): FloatArray {
-        val speed = speedMultiplier.coerceAtLeast(1)
-        val count = steps.coerceAtLeast(1)
-        val traceStepSec = (stepMs.toDouble() / 1000.0) * speed.toDouble()
-        return FloatArray(count) { idx ->
-            sampleAt(trace, startTraceSeconds + idx * traceStepSec).normalized
-        }
-    }
-
-    private fun sampleLoopIntensities(
-        trace: VibrationTrace,
-        startTraceSeconds: Double,
-        speedMultiplier: Int,
-        stepMs: Long,
-    ): FloatArray {
-        val speed = speedMultiplier.coerceAtLeast(1)
-        val duration = trace.durationSeconds.takeIf { it > 0.0 } ?: 1.0
-        val playbackDurationMs = (duration * 1000.0) / speed.toDouble()
-        val steps = floor(playbackDurationMs / stepMs.toDouble()).toInt().coerceAtLeast(2)
-        val traceStepSec = (stepMs.toDouble() / 1000.0) * speed.toDouble()
-        return FloatArray(steps) { idx ->
-            sampleAt(trace, startTraceSeconds + idx * traceStepSec).normalized
-        }
-    }
-
-    private fun appendOffOnPair(out: MutableList<Long>, offMs: Long, onMs: Long) {
-        if (out.isEmpty()) {
-            out.add(offMs)
-            out.add(onMs)
-            return
-        }
-        // Merge consecutive ON durations when intervening OFF is 0
-        if (offMs == 0L) {
-            val lastIdx = out.lastIndex
-            out[lastIdx] = out[lastIdx] + onMs
-        } else if (onMs == 0L && out[out.lastIndex] == 0L) {
-            // Previous ON was 0, merge into previous OFF
-            val prevOffIdx = out.lastIndex - 1
-            out[prevOffIdx] = out[prevOffIdx] + offMs
-        } else {
-            out.add(offMs)
-            out.add(onMs)
-        }
     }
 
     private fun lerp(a: Double, b: Double, t: Double): Double = a + (b - a) * t

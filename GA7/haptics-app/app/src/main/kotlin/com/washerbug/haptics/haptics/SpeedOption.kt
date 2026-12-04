@@ -1,0 +1,8 @@
+package com.washerbug.haptics.haptics
+
+enum class SpeedOption(val multiplier: Int, val label: String) {
+    X1(1, "1x"),
+    X2(2, "2x"),
+    X5(5, "5x"),
+    X10(10, "10x"),
+}

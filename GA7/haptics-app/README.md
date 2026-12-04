@@ -1,6 +1,6 @@
 # WasherBug Haptics
 
-washerbug haptics is an offline android app that replays recorded washer and dryer traces from the arduino nano 33 iot node on a phone's vibration motor. it was built, installed, and run on a pixel 10 pro with no observed crashes. hands-on evaluation of vibration feel is pending.
+washerbug haptics is an offline android app that replays recorded washer and dryer data from the arduino nano 33 iot node and drives the phone's vibration motor with patterns designed for the demo. the app was installed and run on a pixel 10 pro, where the team checked both motor commands in the vibration log. hands-on evaluation of vibration feel is pending.
 
 ## requirements
 
@@ -47,25 +47,25 @@ Cleaning rules applied in `tools/extract_traces.py`:
 - For the washer trace, keep only the wash agitation window (before rinse calibration started at `11:35:19` and spin started at `11:51:31`), starting after the sensor settled from remounting at `11:27:41`.
 - For the dryer trace, start at `19:26:28` when the classifier entered steady `drying` on the drying stack after the movement bump at `19:26:19` and settling window.
 
-## Vibration mapping
+## vibration mapping
 
-Each logged sample is a 1 Hz vibration magnitude in milli-g (`x`, `y`, `z`, and `total`). Motor intensity is relative to each recording. The graph retains the measured milli-g values.
+the chart plots the logged x, y, z, and total acceleration in milli-g at the original sample times, so the trace keeps its shape as the window scrolls. the washer and dryer replays loop at 1x, 2x, 5x, or 10x. the graph and readouts use the logged measurements. the phone plays motor patterns shaped for the demo.
 
-1. **Per-trace normalization.** Each trace maps its quietest `total_mg` sample to `0.0` and its strongest sample to `1.0`. The washer trace has a stronger 36-second stretch (15 to 22 mg) followed by a quieter 66-second stretch (5 to 9 mg), both logged as `washing`. The dryer trace stays between 17 and 23 mg.
-2. **50 ms linear interpolation.** Adjacent 1 Hz samples are linearly interpolated every 50 ms so vibration transitions continuously instead of stepping once a second. Speed options (`1x`, `2x`, `5x`, `10x`) compress the trace timeline while keeping 50 ms motor steps and looping back to the start of the trace automatically.
-3. **Haptic mode.** Streams 1100 ms chunks of 50 ms interpolated steps via `VibrationEffect.createWaveform(timings, amplitudes, -1)` (refreshed every 950 ms so every call stays within Android Vibrator HAL single-segment duration limits), with amplitudes mapped from 0 (motor off below 1.5% normalized intensity) and 20 to 255 across the active range when `Vibrator.hasAmplitudeControl()` is true. On API 36 devices where `Vibrator.areEnvelopeEffectsSupported()` is true, single-shot pulses in Manual mode use `VibrationEffect.BasicEnvelopeBuilder` for ramped attack and release.
-4. **Buzzer mode.** Streams 1000 ms chunks of plain on/off `VibrationEffect.createWaveform(timings, -1)` with no amplitude control. Each 50 ms slice conveys intensity through on/off duty cycle (PWM), with a minimum active kick of 8 ms.
-5. **Safety and demo ergonomics.** All vibration stops in `MainActivity.onStop()` when the app moves to the background or the screen locks, and when navigating back to Home. The screen stays awake while the app is in the foreground.
+- **washer.** the app normalizes the washer's logged `total_mg` to adjust the strength and rate of light taps. it uses `PRIMITIVE_LOW_TICK` and `PRIMITIVE_TICK` on supported devices. the fallback uses short pulses with gaps.
+- **dryer.** the app requests a steady buzz at full amplitude through a repeating 60-second waveform step. the speed selector changes the trace playback rate while the motor stays steady.
+- **manual.** the intensity slider controls motor amplitude. the hold pad and adjustable on/off pattern provide two ways to start vibration.
+- **android output.** the app uses `VibrationAttributes.USAGE_ALARM` to request output at the device's alarm vibration setting. actual strength depends on the phone and its settings. playback stops on return to the app's home screen or when the app leaves the foreground.
 
-## 60-second demo script
+## 60-second demo
 
-1. **Home (0:00–0:10).** Hold the phone upright so the board sees the WasherBug wordmark and the `Haptic` / `Buzzer` toggle. Explain that the app replays logged sensor runs from the laundry room.
-2. **Washer at 1x in Haptic mode (0:10–0:25).** Tap **Washer**, then tap **Play washer cycle**. Hold the phone up and point to the scrolling `x / y / z / total` trace, the `Washing` classifier label, and the `Replaying logged data · GA5 test 1` source line. Switch speed to `5x` briefly to reach the drop from the stronger stretch to the quieter one.
-3. **Compare Haptic vs Buzzer (0:25–0:35).** While the washer is playing, tap **Buzzer** in the top bar. Point out that Buzzer varies pulse duty cycle while Haptic varies motor amplitude on supported devices. Switch back to **Haptic**.
-4. **Dryer (0:35–0:48).** Tap **Home**, tap **Dryer**, and tap **Play dryer cycle**. Note the `GA6 test 1` source line and how the dryer holds a steadier level than the washer trace.
-5. **Manual hold pad (0:48–1:00).** Tap **Home**, tap **Manual**, drag the intensity slider, and press and hold the **Hold to vibrate** pad. Optionally tap **Start pulse pattern** to demonstrate timed on/off pulses.
+1. **home.** open the app and introduce the three screens. the washer and dryer use recordings from the arduino node.
+2. **washer.** tap **play washer cycle**. point out the logged washing label and the x, y, z, and total traces. switch to 5x to reach the transition between the stronger and quieter portions of the recording.
+3. **dryer.** tap **play dryer cycle**. the graph replays the dryer recording as the motor plays a steady buzz.
+4. **manual.** adjust intensity, hold the vibration pad, or start a timed pulse pattern.
 
 ## screenshots
+
+these screenshots were captured on the android emulator.
 
 [home](shots/01-home.png) · [washer replay](shots/02-washer-playing.png) · [dryer replay](shots/03-dryer-playing.png) · [manual controls](shots/04-manual.png)
 
