@@ -1,0 +1,935 @@
+{
+  "id": "washer",
+  "title": "Washer",
+  "phase": "Wash agitation",
+  "sourceFile": "GA5/data/raw/testing_1.txt",
+  "sourceLabel": "GA5 test 1",
+  "startTimestamp": "11:27:43",
+  "endTimestamp": "11:29:24",
+  "durationSeconds": 100.97,
+  "sampleCount": 102,
+  "sampleRateHz": 1.0,
+  "bumpThresholdMg": 150.0,
+  "minTotalMg": 4.78,
+  "maxTotalMg": 21.54,
+  "samples": [
+    {
+      "t": 0.0,
+      "timestamp": "11:27:43",
+      "x": 5.27,
+      "y": 11.76,
+      "z": 9.95,
+      "total": 16.28,
+      "label": "washing"
+    },
+    {
+      "t": 0.99,
+      "timestamp": "11:27:44",
+      "x": 4.64,
+      "y": 12.8,
+      "z": 10.86,
+      "total": 17.41,
+      "label": "washing"
+    },
+    {
+      "t": 1.99,
+      "timestamp": "11:27:45",
+      "x": 4.65,
+      "y": 15.44,
+      "z": 8.21,
+      "total": 18.1,
+      "label": "washing"
+    },
+    {
+      "t": 2.97,
+      "timestamp": "11:27:46",
+      "x": 4.86,
+      "y": 11.28,
+      "z": 9.37,
+      "total": 15.45,
+      "label": "washing"
+    },
+    {
+      "t": 4.0,
+      "timestamp": "11:27:47",
+      "x": 4.64,
+      "y": 13.46,
+      "z": 8.08,
+      "total": 16.37,
+      "label": "washing"
+    },
+    {
+      "t": 4.96,
+      "timestamp": "11:27:48",
+      "x": 5.4,
+      "y": 12.54,
+      "z": 9.13,
+      "total": 16.42,
+      "label": "washing"
+    },
+    {
+      "t": 5.98,
+      "timestamp": "11:27:49",
+      "x": 4.04,
+      "y": 11.93,
+      "z": 8.74,
+      "total": 15.33,
+      "label": "washing"
+    },
+    {
+      "t": 6.99,
+      "timestamp": "11:27:50",
+      "x": 4.34,
+      "y": 14.4,
+      "z": 9.92,
+      "total": 18.01,
+      "label": "washing"
+    },
+    {
+      "t": 8.01,
+      "timestamp": "11:27:51",
+      "x": 5.22,
+      "y": 14.08,
+      "z": 9.63,
+      "total": 17.84,
+      "label": "washing"
+    },
+    {
+      "t": 9.0,
+      "timestamp": "11:27:52",
+      "x": 4.64,
+      "y": 14.15,
+      "z": 10.26,
+      "total": 18.08,
+      "label": "washing"
+    },
+    {
+      "t": 10.0,
+      "timestamp": "11:27:53",
+      "x": 4.16,
+      "y": 13.39,
+      "z": 9.06,
+      "total": 16.69,
+      "label": "washing"
+    },
+    {
+      "t": 10.97,
+      "timestamp": "11:27:54",
+      "x": 4.34,
+      "y": 13.61,
+      "z": 9.33,
+      "total": 17.06,
+      "label": "washing"
+    },
+    {
+      "t": 12.0,
+      "timestamp": "11:27:55",
+      "x": 4.67,
+      "y": 15.01,
+      "z": 9.6,
+      "total": 18.42,
+      "label": "washing"
+    },
+    {
+      "t": 12.97,
+      "timestamp": "11:27:56",
+      "x": 4.9,
+      "y": 15.84,
+      "z": 10.6,
+      "total": 19.68,
+      "label": "washing"
+    },
+    {
+      "t": 14.0,
+      "timestamp": "11:27:57",
+      "x": 4.6,
+      "y": 14.94,
+      "z": 9.67,
+      "total": 18.38,
+      "label": "washing"
+    },
+    {
+      "t": 14.99,
+      "timestamp": "11:27:58",
+      "x": 4.71,
+      "y": 14.04,
+      "z": 10.69,
+      "total": 18.26,
+      "label": "washing"
+    },
+    {
+      "t": 15.97,
+      "timestamp": "11:27:59",
+      "x": 4.61,
+      "y": 13.33,
+      "z": 8.49,
+      "total": 16.46,
+      "label": "washing"
+    },
+    {
+      "t": 16.96,
+      "timestamp": "11:28:00",
+      "x": 4.2,
+      "y": 14.65,
+      "z": 10.19,
+      "total": 18.34,
+      "label": "washing"
+    },
+    {
+      "t": 17.99,
+      "timestamp": "11:28:01",
+      "x": 4.79,
+      "y": 13.23,
+      "z": 9.68,
+      "total": 17.08,
+      "label": "washing"
+    },
+    {
+      "t": 18.97,
+      "timestamp": "11:28:02",
+      "x": 5.11,
+      "y": 14.15,
+      "z": 9.74,
+      "total": 17.92,
+      "label": "washing"
+    },
+    {
+      "t": 19.99,
+      "timestamp": "11:28:03",
+      "x": 4.46,
+      "y": 14.32,
+      "z": 8.61,
+      "total": 17.29,
+      "label": "washing"
+    },
+    {
+      "t": 21.0,
+      "timestamp": "11:28:04",
+      "x": 4.7,
+      "y": 18.53,
+      "z": 9.92,
+      "total": 21.54,
+      "label": "washing"
+    },
+    {
+      "t": 21.96,
+      "timestamp": "11:28:05",
+      "x": 3.45,
+      "y": 12.98,
+      "z": 9.06,
+      "total": 16.2,
+      "label": "washing"
+    },
+    {
+      "t": 23.0,
+      "timestamp": "11:28:06",
+      "x": 4.36,
+      "y": 13.88,
+      "z": 10.2,
+      "total": 17.77,
+      "label": "washing"
+    },
+    {
+      "t": 23.96,
+      "timestamp": "11:28:07",
+      "x": 4.11,
+      "y": 13.14,
+      "z": 10.27,
+      "total": 17.18,
+      "label": "washing"
+    },
+    {
+      "t": 24.99,
+      "timestamp": "11:28:08",
+      "x": 4.37,
+      "y": 14.61,
+      "z": 8.08,
+      "total": 17.26,
+      "label": "washing"
+    },
+    {
+      "t": 26.0,
+      "timestamp": "11:28:09",
+      "x": 4.5,
+      "y": 16.55,
+      "z": 9.97,
+      "total": 19.84,
+      "label": "washing"
+    },
+    {
+      "t": 26.96,
+      "timestamp": "11:28:10",
+      "x": 5.28,
+      "y": 15.4,
+      "z": 10.03,
+      "total": 19.12,
+      "label": "washing"
+    },
+    {
+      "t": 27.99,
+      "timestamp": "11:28:11",
+      "x": 4.74,
+      "y": 16.35,
+      "z": 9.08,
+      "total": 19.29,
+      "label": "washing"
+    },
+    {
+      "t": 28.97,
+      "timestamp": "11:28:12",
+      "x": 4.79,
+      "y": 13.87,
+      "z": 9.33,
+      "total": 17.39,
+      "label": "washing"
+    },
+    {
+      "t": 29.96,
+      "timestamp": "11:28:13",
+      "x": 4.96,
+      "y": 17.32,
+      "z": 9.96,
+      "total": 20.59,
+      "label": "washing"
+    },
+    {
+      "t": 30.96,
+      "timestamp": "11:28:14",
+      "x": 4.85,
+      "y": 14.64,
+      "z": 10.47,
+      "total": 18.64,
+      "label": "washing"
+    },
+    {
+      "t": 31.96,
+      "timestamp": "11:28:15",
+      "x": 5.37,
+      "y": 14.74,
+      "z": 11.83,
+      "total": 19.65,
+      "label": "washing"
+    },
+    {
+      "t": 33.0,
+      "timestamp": "11:28:16",
+      "x": 4.89,
+      "y": 13.21,
+      "z": 9.61,
+      "total": 17.06,
+      "label": "washing"
+    },
+    {
+      "t": 34.0,
+      "timestamp": "11:28:17",
+      "x": 5.5,
+      "y": 13.18,
+      "z": 10.01,
+      "total": 17.44,
+      "label": "washing"
+    },
+    {
+      "t": 34.99,
+      "timestamp": "11:28:18",
+      "x": 4.46,
+      "y": 12.85,
+      "z": 9.32,
+      "total": 16.49,
+      "label": "washing"
+    },
+    {
+      "t": 35.99,
+      "timestamp": "11:28:19",
+      "x": 2.46,
+      "y": 7.42,
+      "z": 4.17,
+      "total": 8.85,
+      "label": "washing"
+    },
+    {
+      "t": 36.97,
+      "timestamp": "11:28:20",
+      "x": 2.05,
+      "y": 5.94,
+      "z": 2.92,
+      "total": 6.93,
+      "label": "washing"
+    },
+    {
+      "t": 37.99,
+      "timestamp": "11:28:21",
+      "x": 1.76,
+      "y": 5.91,
+      "z": 2.51,
+      "total": 6.66,
+      "label": "washing"
+    },
+    {
+      "t": 39.0,
+      "timestamp": "11:28:22",
+      "x": 1.8,
+      "y": 6.19,
+      "z": 2.71,
+      "total": 7.0,
+      "label": "washing"
+    },
+    {
+      "t": 40.01,
+      "timestamp": "11:28:23",
+      "x": 1.63,
+      "y": 5.75,
+      "z": 2.6,
+      "total": 6.52,
+      "label": "washing"
+    },
+    {
+      "t": 40.99,
+      "timestamp": "11:28:24",
+      "x": 1.14,
+      "y": 6.01,
+      "z": 2.32,
+      "total": 6.54,
+      "label": "washing"
+    },
+    {
+      "t": 42.0,
+      "timestamp": "11:28:25",
+      "x": 1.4,
+      "y": 5.88,
+      "z": 2.57,
+      "total": 6.57,
+      "label": "washing"
+    },
+    {
+      "t": 42.97,
+      "timestamp": "11:28:26",
+      "x": 1.35,
+      "y": 6.04,
+      "z": 2.5,
+      "total": 6.68,
+      "label": "washing"
+    },
+    {
+      "t": 43.96,
+      "timestamp": "11:28:27",
+      "x": 1.54,
+      "y": 5.39,
+      "z": 2.51,
+      "total": 6.14,
+      "label": "washing"
+    },
+    {
+      "t": 45.0,
+      "timestamp": "11:28:28",
+      "x": 1.53,
+      "y": 5.94,
+      "z": 2.09,
+      "total": 6.48,
+      "label": "washing"
+    },
+    {
+      "t": 45.96,
+      "timestamp": "11:28:29",
+      "x": 1.28,
+      "y": 5.94,
+      "z": 2.06,
+      "total": 6.42,
+      "label": "washing"
+    },
+    {
+      "t": 46.96,
+      "timestamp": "11:28:30",
+      "x": 1.17,
+      "y": 5.3,
+      "z": 1.92,
+      "total": 5.76,
+      "label": "washing"
+    },
+    {
+      "t": 47.99,
+      "timestamp": "11:28:31",
+      "x": 1.05,
+      "y": 4.7,
+      "z": 1.72,
+      "total": 5.12,
+      "label": "washing"
+    },
+    {
+      "t": 48.97,
+      "timestamp": "11:28:32",
+      "x": 1.43,
+      "y": 4.65,
+      "z": 1.39,
+      "total": 5.06,
+      "label": "washing"
+    },
+    {
+      "t": 49.96,
+      "timestamp": "11:28:33",
+      "x": 1.48,
+      "y": 4.63,
+      "z": 1.58,
+      "total": 5.11,
+      "label": "washing"
+    },
+    {
+      "t": 50.97,
+      "timestamp": "11:28:34",
+      "x": 0.84,
+      "y": 5.05,
+      "z": 1.41,
+      "total": 5.31,
+      "label": "washing"
+    },
+    {
+      "t": 51.99,
+      "timestamp": "11:28:35",
+      "x": 1.89,
+      "y": 4.68,
+      "z": 1.62,
+      "total": 5.3,
+      "label": "washing"
+    },
+    {
+      "t": 52.99,
+      "timestamp": "11:28:36",
+      "x": 1.16,
+      "y": 5.72,
+      "z": 1.82,
+      "total": 6.12,
+      "label": "washing"
+    },
+    {
+      "t": 54.0,
+      "timestamp": "11:28:37",
+      "x": 1.33,
+      "y": 5.12,
+      "z": 2.36,
+      "total": 5.79,
+      "label": "washing"
+    },
+    {
+      "t": 54.97,
+      "timestamp": "11:28:38",
+      "x": 1.32,
+      "y": 6.15,
+      "z": 2.23,
+      "total": 6.67,
+      "label": "washing"
+    },
+    {
+      "t": 55.96,
+      "timestamp": "11:28:39",
+      "x": 0.85,
+      "y": 5.17,
+      "z": 1.43,
+      "total": 5.43,
+      "label": "washing"
+    },
+    {
+      "t": 57.01,
+      "timestamp": "11:28:40",
+      "x": 0.85,
+      "y": 5.45,
+      "z": 1.57,
+      "total": 5.74,
+      "label": "washing"
+    },
+    {
+      "t": 57.97,
+      "timestamp": "11:28:41",
+      "x": 0.84,
+      "y": 5.26,
+      "z": 1.45,
+      "total": 5.52,
+      "label": "washing"
+    },
+    {
+      "t": 58.96,
+      "timestamp": "11:28:42",
+      "x": 0.85,
+      "y": 5.14,
+      "z": 1.47,
+      "total": 5.41,
+      "label": "washing"
+    },
+    {
+      "t": 59.99,
+      "timestamp": "11:28:43",
+      "x": 1.0,
+      "y": 5.35,
+      "z": 1.35,
+      "total": 5.61,
+      "label": "washing"
+    },
+    {
+      "t": 60.99,
+      "timestamp": "11:28:44",
+      "x": 1.07,
+      "y": 5.21,
+      "z": 1.3,
+      "total": 5.47,
+      "label": "washing"
+    },
+    {
+      "t": 61.96,
+      "timestamp": "11:28:45",
+      "x": 1.65,
+      "y": 6.0,
+      "z": 1.76,
+      "total": 6.46,
+      "label": "washing"
+    },
+    {
+      "t": 62.99,
+      "timestamp": "11:28:46",
+      "x": 1.1,
+      "y": 5.77,
+      "z": 1.48,
+      "total": 6.06,
+      "label": "washing"
+    },
+    {
+      "t": 63.96,
+      "timestamp": "11:28:47",
+      "x": 1.22,
+      "y": 5.83,
+      "z": 1.92,
+      "total": 6.26,
+      "label": "washing"
+    },
+    {
+      "t": 64.96,
+      "timestamp": "11:28:48",
+      "x": 1.32,
+      "y": 5.64,
+      "z": 1.96,
+      "total": 6.11,
+      "label": "washing"
+    },
+    {
+      "t": 65.99,
+      "timestamp": "11:28:49",
+      "x": 1.45,
+      "y": 5.68,
+      "z": 1.94,
+      "total": 6.17,
+      "label": "washing"
+    },
+    {
+      "t": 66.97,
+      "timestamp": "11:28:50",
+      "x": 1.54,
+      "y": 4.91,
+      "z": 2.04,
+      "total": 5.53,
+      "label": "washing"
+    },
+    {
+      "t": 68.01,
+      "timestamp": "11:28:51",
+      "x": 1.54,
+      "y": 4.63,
+      "z": 2.07,
+      "total": 5.3,
+      "label": "washing"
+    },
+    {
+      "t": 68.97,
+      "timestamp": "11:28:52",
+      "x": 1.81,
+      "y": 5.38,
+      "z": 2.79,
+      "total": 6.32,
+      "label": "washing"
+    },
+    {
+      "t": 70.0,
+      "timestamp": "11:28:53",
+      "x": 1.44,
+      "y": 5.16,
+      "z": 2.31,
+      "total": 5.83,
+      "label": "washing"
+    },
+    {
+      "t": 70.99,
+      "timestamp": "11:28:54",
+      "x": 1.68,
+      "y": 4.6,
+      "z": 2.65,
+      "total": 5.57,
+      "label": "washing"
+    },
+    {
+      "t": 71.99,
+      "timestamp": "11:28:55",
+      "x": 1.69,
+      "y": 5.2,
+      "z": 2.06,
+      "total": 5.84,
+      "label": "washing"
+    },
+    {
+      "t": 72.97,
+      "timestamp": "11:28:56",
+      "x": 1.21,
+      "y": 4.75,
+      "z": 1.99,
+      "total": 5.29,
+      "label": "washing"
+    },
+    {
+      "t": 73.96,
+      "timestamp": "11:28:57",
+      "x": 1.69,
+      "y": 5.0,
+      "z": 2.25,
+      "total": 5.74,
+      "label": "washing"
+    },
+    {
+      "t": 75.0,
+      "timestamp": "11:28:58",
+      "x": 1.24,
+      "y": 4.94,
+      "z": 2.66,
+      "total": 5.75,
+      "label": "washing"
+    },
+    {
+      "t": 76.01,
+      "timestamp": "11:28:59",
+      "x": 1.31,
+      "y": 4.73,
+      "z": 2.78,
+      "total": 5.64,
+      "label": "washing"
+    },
+    {
+      "t": 76.99,
+      "timestamp": "11:29:00",
+      "x": 1.27,
+      "y": 4.69,
+      "z": 2.06,
+      "total": 5.27,
+      "label": "washing"
+    },
+    {
+      "t": 77.97,
+      "timestamp": "11:29:01",
+      "x": 1.1,
+      "y": 4.86,
+      "z": 1.94,
+      "total": 5.35,
+      "label": "washing"
+    },
+    {
+      "t": 79.0,
+      "timestamp": "11:29:02",
+      "x": 1.29,
+      "y": 4.68,
+      "z": 1.87,
+      "total": 5.21,
+      "label": "washing"
+    },
+    {
+      "t": 79.97,
+      "timestamp": "11:29:03",
+      "x": 1.23,
+      "y": 4.89,
+      "z": 2.12,
+      "total": 5.47,
+      "label": "washing"
+    },
+    {
+      "t": 80.96,
+      "timestamp": "11:29:04",
+      "x": 0.99,
+      "y": 4.77,
+      "z": 1.72,
+      "total": 5.17,
+      "label": "washing"
+    },
+    {
+      "t": 82.01,
+      "timestamp": "11:29:05",
+      "x": 1.16,
+      "y": 4.76,
+      "z": 1.53,
+      "total": 5.13,
+      "label": "washing"
+    },
+    {
+      "t": 83.0,
+      "timestamp": "11:29:06",
+      "x": 0.83,
+      "y": 4.95,
+      "z": 1.63,
+      "total": 5.28,
+      "label": "washing"
+    },
+    {
+      "t": 84.0,
+      "timestamp": "11:29:07",
+      "x": 1.01,
+      "y": 4.8,
+      "z": 1.68,
+      "total": 5.19,
+      "label": "washing"
+    },
+    {
+      "t": 85.01,
+      "timestamp": "11:29:08",
+      "x": 1.14,
+      "y": 4.79,
+      "z": 1.41,
+      "total": 5.12,
+      "label": "washing"
+    },
+    {
+      "t": 85.96,
+      "timestamp": "11:29:09",
+      "x": 0.9,
+      "y": 4.86,
+      "z": 1.58,
+      "total": 5.19,
+      "label": "washing"
+    },
+    {
+      "t": 86.97,
+      "timestamp": "11:29:10",
+      "x": 1.02,
+      "y": 4.97,
+      "z": 1.5,
+      "total": 5.29,
+      "label": "washing"
+    },
+    {
+      "t": 87.96,
+      "timestamp": "11:29:11",
+      "x": 1.17,
+      "y": 5.08,
+      "z": 1.66,
+      "total": 5.47,
+      "label": "washing"
+    },
+    {
+      "t": 88.96,
+      "timestamp": "11:29:12",
+      "x": 0.85,
+      "y": 4.91,
+      "z": 1.61,
+      "total": 5.24,
+      "label": "washing"
+    },
+    {
+      "t": 90.01,
+      "timestamp": "11:29:13",
+      "x": 1.05,
+      "y": 5.06,
+      "z": 1.52,
+      "total": 5.39,
+      "label": "washing"
+    },
+    {
+      "t": 91.0,
+      "timestamp": "11:29:14",
+      "x": 0.9,
+      "y": 4.99,
+      "z": 1.55,
+      "total": 5.3,
+      "label": "washing"
+    },
+    {
+      "t": 91.97,
+      "timestamp": "11:29:15",
+      "x": 1.01,
+      "y": 4.64,
+      "z": 1.38,
+      "total": 4.94,
+      "label": "washing"
+    },
+    {
+      "t": 92.96,
+      "timestamp": "11:29:16",
+      "x": 0.99,
+      "y": 4.81,
+      "z": 1.32,
+      "total": 5.08,
+      "label": "washing"
+    },
+    {
+      "t": 93.96,
+      "timestamp": "11:29:17",
+      "x": 0.79,
+      "y": 4.53,
+      "z": 1.32,
+      "total": 4.78,
+      "label": "washing"
+    },
+    {
+      "t": 95.0,
+      "timestamp": "11:29:18",
+      "x": 0.84,
+      "y": 4.76,
+      "z": 1.18,
+      "total": 4.98,
+      "label": "washing"
+    },
+    {
+      "t": 95.96,
+      "timestamp": "11:29:19",
+      "x": 0.96,
+      "y": 4.63,
+      "z": 1.39,
+      "total": 4.93,
+      "label": "washing"
+    },
+    {
+      "t": 97.0,
+      "timestamp": "11:29:20",
+      "x": 0.96,
+      "y": 4.74,
+      "z": 1.24,
+      "total": 4.99,
+      "label": "washing"
+    },
+    {
+      "t": 97.97,
+      "timestamp": "11:29:21",
+      "x": 1.07,
+      "y": 4.91,
+      "z": 1.56,
+      "total": 5.26,
+      "label": "washing"
+    },
+    {
+      "t": 98.98,
+      "timestamp": "11:29:22",
+      "x": 1.02,
+      "y": 4.74,
+      "z": 1.38,
+      "total": 5.04,
+      "label": "washing"
+    },
+    {
+      "t": 100.0,
+      "timestamp": "11:29:23",
+      "x": 1.01,
+      "y": 5.02,
+      "z": 1.47,
+      "total": 5.33,
+      "label": "washing"
+    },
+    {
+      "t": 100.97,
+      "timestamp": "11:29:24",
+      "x": 1.32,
+      "y": 5.25,
+      "z": 1.7,
+      "total": 5.67,
+      "label": "washing"
+    }
+  ]
+}

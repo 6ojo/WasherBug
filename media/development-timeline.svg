@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="820" height="464" viewBox="0 0 820 464" role="img" aria-labelledby="title desc">
-<title id="title">18 commits on the WasherBug development timeline</title>
-<desc id="desc">Daily commit counts from nov 20 to dec 4, 2026. Stacked bars show 12 non-merge commits and 6 merge commits. The busiest day was nov 29 with 5 commits. The timeline marks the first sensor sketch, classifier revision, and final design review.</desc>
+<title id="title">20 commits on the WasherBug development timeline</title>
+<desc id="desc">Daily commit counts from nov 20 to dec 4, 2026. Stacked bars show 13 non-merge commits and 7 merge commits. The busiest day was nov 29 with 5 commits. The timeline marks the first sensor sketch, classifier revision, and the release of the review materials and haptics app.</desc>
 <rect x="1" y="1" width="818" height="462" rx="22" fill="#f7f9f8" stroke="#d3dedb" stroke-width="2"/>
 <path d="M23 2h774a21 21 0 0 1 21 21v102H2V23A21 21 0 0 1 23 2Z" fill="#06525c"/>
 <g font-family="Geist, Segoe UI, Arial, sans-serif">
 <text x="37" y="43" fill="#f7f9f8" font-size="18" font-weight="600">washerbug development</text>
-<text x="35" y="93" fill="#f7f9f8" font-size="44" font-weight="700">18 commits</text>
+<text x="35" y="93" fill="#f7f9f8" font-size="44" font-weight="700">20 commits</text>
 <text x="784" y="91" text-anchor="end" fill="#dcebe8" font-size="22" font-weight="600">nov 20 to dec 4, 2026</text>
 <text x="38" y="162" fill="#06525c" font-size="17" font-weight="600">commits per day</text>
 <rect x="526" y="148" width="16" height="16" rx="3" fill="#06525c"/>
-<text x="549" y="162" fill="#32646b" font-size="16">12 non-merge</text>
+<text x="549" y="162" fill="#32646b" font-size="16">13 non-merge</text>
 <rect x="680" y="148" width="16" height="16" rx="3" fill="#91bfc2" stroke="#06525c"/>
-<text x="703" y="162" fill="#32646b" font-size="16">6 merge</text>
+<text x="703" y="162" fill="#32646b" font-size="16">7 merge</text>
 <path d="M64 323H781" stroke="#d3dedb" stroke-width="2"/>
 <text x="49" y="328" text-anchor="end" fill="#32646b" font-size="15">0</text>
 <path d="M64 298H781" stroke="#d3dedb" stroke-width="1"/>
@@ -69,10 +69,11 @@
 <path d="M661.5 323v5" stroke="#d3dedb"/>
 <path d="M709.3 323v5" stroke="#d3dedb"/>
 <path d="M757.1 323v5" stroke="#d3dedb"/>
-<g data-date="2026-12-04" data-non-merge="1" data-merge="0">
-<title>dec 4 / 1 non-merge, 0 merge</title>
-<rect x="744.1" y="298" width="26" height="25" fill="#06525c"/>
-<text x="757.1" y="291" text-anchor="middle" fill="#06525c" font-size="17" font-weight="700">1</text>
+<g data-date="2026-12-04" data-non-merge="2" data-merge="1">
+<title>dec 4 / 2 non-merge, 1 merge</title>
+<rect x="744.1" y="273" width="26" height="50" fill="#06525c"/>
+<rect x="744.1" y="248" width="26" height="25" fill="#91bfc2"/>
+<text x="757.1" y="241" text-anchor="middle" fill="#06525c" font-size="17" font-weight="700">3</text>
 </g>
 <text x="87.9" y="351" text-anchor="middle" fill="#32646b" font-size="16">nov 20</text>
 <text x="279.1" y="351" text-anchor="middle" fill="#32646b" font-size="16">nov 24</text>
@@ -85,6 +86,6 @@
 <text x="294" y="408" fill="#32646b" font-size="16">nov 29</text>
 <text x="294" y="434" fill="#06525c" font-size="20" font-weight="600">classifier and test replay</text>
 <text x="550" y="408" fill="#32646b" font-size="16">dec 4</text>
-<text x="550" y="434" fill="#06525c" font-size="20" font-weight="600">final design review</text>
+<text x="550" y="434" fill="#06525c" font-size="20" font-weight="600">review materials + haptics</text>
 </g>
 </svg>
