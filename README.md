@@ -2,7 +2,7 @@
 
 a magnet-mounted laundry status sensor and a web demo for northern arizona university's honors living community. an arduino nano 33 iot reads vibration from a washer/dryer stack so residents could check availability before making a trip. in four physical idle-versus-drying trials, the prototype averaged **85.6% correct classifications** and a **7.5 s response time**. the web demo shows how those readings could become room status, completion alerts, and private reminders.
 
-[try the simulated demo](https://washerbug.vercel.app/) · [watch the physical prototype](media/idle-vs-drying.mp4) · [open the firmware](Code/main/main.ino) · [see the test results](#physical-test-results)
+[try the simulated demo](https://washerbug.vercel.app/) · [watch the physical prototype](media/idle-vs-drying.mp4) · [open the firmware](Code/main/main.ino) · [see the test results](#physical-test-results) · [development timeline](#development-timeline)
 
 <p>
   <img src="media/washerbug-node.png" height="300" alt="the physical washerbug prototype in its 3d-printed enclosure with googly eyes">
@@ -23,6 +23,12 @@ the team narrowed 20 ideas to five concepts and scored them on size, cost, ease 
 the nano measures acceleration along three axes. the sketch removes each axis's one-second mean, calculates its rms vibration in milli-g, then compares the latest three windows with calibrated profiles. wash, rinse, and spin can have separate profiles under the same washing label. readings far from the active profiles count as idle, large spikes skip a check, and a new label needs two votes from the last three checks. the sketch prints the classification and machine events over usb serial. [firmware](Code/main/main.ino)
 
 the final design review valued the prototype parts at **$35.00**, including hardware and materials already available to the team. the magnets and googly eyes accounted for **$6.47** in purchases. [magnet mount photo](media/washerbug-mount.png) · [cost breakdown](GA7/prototype-costs/prototype-costs.png) · [original case design](https://www.tinkercad.com/things/5ZGZwNxSNZ8-arduino-nano-case)
+
+## development timeline
+
+the original project repo recorded **18 commits** between the first sensor sketch and the final design review (nov 20 to dec 4, 2026). the chart groups commits in the private repo's main-branch history by day in arizona time.
+
+![daily washerbug git activity from november 20 to december 4, 2026. 12 non-merge commits and 6 merge commits, with activity peaking at 5 commits on november 29.](media/development-timeline.svg)
 
 ## physical test results
 
