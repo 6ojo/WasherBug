@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="round" data-buttons="solid" data-motion>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <title>WasherBug: laundry status for Honors Living Community</title>
+  <meta name="description" content="Live washer and dryer availability, elapsed cycle minutes, completion texts, and private nudges across Honors Living Community floors 1 to 5.">
+  <meta property="og:title" content="WasherBug: laundry status for Honors Living Community">
+  <meta property="og:description" content="Check free washers and dryers, receive completion texts, and nudge finished loads across floors 1 to 5.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#f7f9f8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c1416" media="(prefers-color-scheme: dark)">
+  <!-- <link rel="canonical" href="https://washerbug.example/"> -->
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/system.css">
+  <link rel="stylesheet" href="assets/motion/motion.css">
+  <link rel="stylesheet" href="assets/icons/icon.css">
+  <style>
+  :root {
+    --p-bg: #f7f9f8; --p-surface: #ebf0ee; --p-ink: #06525c; --p-muted: #2f737d;
+    --p-accent: #06525c; --p-accent-ink: #f7f9f8; --p-action: #06525c; --p-action-ink: #f7f9f8;
+    --p-inv-bg: #06525c; --p-inv-surface: #205d66; --p-inv-ink: #f7f9f8; --p-inv-muted: #c1d0d2;
+    --p-inv-accent: #f7f9f8; --p-inv-accent-ink: #06525c; --p-inv-action: #f7f9f8; --p-inv-action-ink: #06525c;
+    --font-display: "Geist", system-ui, sans-serif;
+    --font-text: "Geist", system-ui, sans-serif;
+    --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    --display-weight: 500;
+    --display-tracking: -0.035em;
+    --display-tracking-xl: -0.045em;
+  }
+  </style>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="ground-base">
+  <!-- deal: kind=software | palette=teal-on-paper (off-white paper ground and slate-teal ink suit a bright campus laundry room) | type=geist | radius=round | buttons=solid -->
+
+  <div class="wb-sms-layer" aria-live="polite" aria-atomic="true">
+    <div class="wb-sms-banner" id="sms-banner" role="status" hidden>
+      <div class="wb-sms-banner__icon" aria-hidden="true">
+        <svg class="wb-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-5 3V5a1 1 0 0 1 1-1Z"/></svg>
+      </div>
+      <button type="button" class="wb-sms-banner__body" id="sms-banner-body">
+        <div class="wb-sms-banner__meta">
+          <span>Messages</span>
+          <span>now</span>
+        </div>
+        <p class="wb-sms-banner__text" id="sms-banner-text"></p>
+      </button>
+      <button type="button" class="wb-sms-banner__close" id="sms-banner-close" aria-label="Dismiss notification">
+        <svg class="wb-ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 10 10M17 7 7 17"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <header class="nav wb-nav">
+    <div class="wrap wb-nav__inner">
+      <a class="skip-link" href="#top">Skip to content</a>
+      <a class="wb-brand" href="./#/" data-spa-route="#/">
+        <svg class="wb-brand__mark" aria-hidden="true" viewBox="0 0 32 32" fill="none">
+          <rect x="3" y="3" width="26" height="26" rx="7" fill="currentColor"/>
+          <circle cx="9.5" cy="8.5" r="1.4" fill="var(--bg)"/>
+          <circle cx="13.5" cy="8.5" r="1.4" fill="var(--bg)"/>
+          <rect x="19" y="7.5" width="6" height="2" rx="1" fill="var(--bg)" opacity="0.7"/>
+          <circle cx="16" cy="19" r="7.2" stroke="var(--bg)" stroke-width="2"/>
+          <ellipse cx="16" cy="19.8" rx="3.4" ry="4" fill="var(--bg)"/>
+          <circle cx="16" cy="15.1" r="1.7" fill="var(--bg)"/>
+          <path d="M14.5 13.7L13.3 12.1M17.5 13.7L18.7 12.1" stroke="var(--bg)" stroke-width="1.3" stroke-linecap="round"/>
+          <path d="M16 17.1V23.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+        <span>WasherBug</span>
+      </a>
+      <div class="wb-nav__actions">
+        <button type="button" class="btn btn--secondary wb-room-jump" id="header-room-btn">
+          <span class="wb-num" id="header-room-label">Floor 4 · East</span>
+          <svg class="wb-ic wb-ic--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 7 5 5-5 5"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <aside class="wb-yours-bar" id="yours-bar" aria-label="Your laundry" hidden>
+    <div class="wrap">
+      <div class="wb-yours-strip">
+        <div class="wb-yours-strip__head">
+          <p class="wb-yours-strip__label">Your laundry</p>
+        </div>
+        <div class="wb-yours-strip__list" id="yours-list"></div>
+      </div>
+    </div>
+  </aside>
+
+  <main id="top" class="wb-main">
+    <section class="wb-view" id="app-view" aria-labelledby="overview-heading">
+      <div class="wrap wb-view__wrap">
+        <div class="wb-overview-head">
+          <div>
+            <h1 id="overview-heading" class="wb-title">Honors Living Community laundry</h1>
+            <p class="wb-building-summary">
+              <span class="wb-num">6 washers free</span>
+              <span class="wb-dot-sep" aria-hidden="true">·</span>
+              <span class="wb-num">6 dryers free</span>
+            </p>
+            <p class="wb-building-sub">7 finished loads waiting for pickup across floors 1 to 5.</p>
+          </div>
+          <div class="wb-picker-card" aria-label="Room picker">
+            <div class="wb-picker-card__head">
+              <p class="wb-picker-card__title">Open a laundry room</p>
+              <span class="wb-picker-card__hint wb-num">Floor 4 · East</span>
+            </div>
+            <div class="wb-picker-controls">
+              <div class="wb-seg-group" role="group" aria-label="Choose floor">
+                <button type="button" class="wb-seg-btn wb-num" data-pick-floor="1" aria-pressed="false">F1</button>
+                <button type="button" class="wb-seg-btn wb-num" data-pick-floor="2" aria-pressed="false">F2</button>
+                <button type="button" class="wb-seg-btn wb-num" data-pick-floor="3" aria-pressed="false">F3</button>
+                <button type="button" class="wb-seg-btn wb-num" data-pick-floor="4" aria-pressed="true">F4</button>
+                <button type="button" class="wb-seg-btn wb-num" data-pick-floor="5" aria-pressed="false">F5</button>
+              </div>
+              <div class="wb-seg-group" role="group" aria-label="Choose wing">
+                <button type="button" class="wb-seg-btn" data-pick-wing="east" aria-pressed="true">East</button>
+                <button type="button" class="wb-seg-btn" data-pick-wing="west" aria-pressed="false">West</button>
+              </div>
+              <a class="btn btn--primary wb-picker-card__go" href="./#/room/4-east" data-spa-route="#/room/4-east" data-open-picked-room>Open Floor 4 East</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="wb-section-head">
+          <h2 class="wb-section-title">Floors 1 to 5</h2>
+          <p class="wb-section-meta">Two washer and dryer stacks per room</p>
+        </div>
+
+        <div class="wb-floors">
+          <div class="wb-floor-row">
+            <h3 class="wb-floor-label">Floor 1</h3>
+            <a class="wb-room-card wb-room-card--single" href="./#/room/1-west" data-spa-route="#/room/1-west"><div class="wb-room-card__top"><span class="wb-room-card__name">West</span></div><div class="wb-room-card__counts"><span class="wb-count-item"><span class="wb-num">1 washer free</span></span><span class="wb-count-item wb-count-item--zero"><span class="wb-num">0 dryers free</span></span></div></a>
+          </div>
+          <div class="wb-floor-row">
+            <h3 class="wb-floor-label">Floor 2</h3>
+            <a class="wb-room-card" href="./#/room/2-east" data-spa-route="#/room/2-east"><div class="wb-room-card__top"><span class="wb-room-card__name">East</span></div><div class="wb-room-card__counts"><span class="wb-count-item wb-count-item--zero"><span class="wb-num">0 washers free</span></span><span class="wb-count-item"><span class="wb-num">1 dryer free</span></span></div></a>
+            <a class="wb-room-card" href="./#/room/2-west" data-spa-route="#/room/2-west"><div class="wb-room-card__top"><span class="wb-room-card__name">West</span></div><div class="wb-room-card__counts"><span class="wb-count-item wb-count-item--zero"><span class="wb-num">0 washers free</span></span><span class="wb-count-item"><span class="wb-num">1 dryer free</span></span></div></a>
+          </div>
+          <div class="wb-floor-row">
+            <h3 class="wb-floor-label">Floor 3</h3>
+            <a class="wb-room-card" href="./#/room/3-east" data-spa-route="#/room/3-east"><div class="wb-room-card__top"><span class="wb-room-card__name">East</span></div><div class="wb-room-card__counts"><span class="wb-count-item"><span class="wb-num">1 washer free</span></span><span class="wb-count-item"><span class="wb-num">1 dryer free</span></span></div></a>
+            <a class="wb-room-card" href="./#/room/3-west" data-spa-route="#/room/3-west"><div class="wb-room-card__top"><span class="wb-room-card__name">West</span></div><div class="wb-room-card__counts"><span class="wb-count-item"><span class="wb-num">1 washer free</span></span><span class="wb-count-item"><span class="wb-num">1 dryer free</span></span></div></a>
+          </div>
+          <div class="wb-floor-row">
+            <h3 class="wb-floor-label">Floor 4</h3>
+            <a class="wb-room-card wb-room-card--saved" href="./#/room/4-east" data-spa-route="#/room/4-east"><div class="wb-room-card__top"><span class="wb-room-card__name">East</span></div><div class="wb-room-card__counts"><span class="wb-count-item"><span class="wb-num">2 washers free</span></span><span class="wb-count-item wb-count-item--zero"><span class="wb-num">0 dryers free</span></span></div></a>
+            <a class="wb-room-card" href="./#/room/4-west" data-spa-route="#/room/4-west"><div class="wb-room-card__top"><span class="wb-room-card__name">West</span></div><div class="wb-room-card__counts"><span class="wb-count-item wb-count-item--zero"><span class="wb-num">0 washers free</span></span><span class="wb-count-item"><span class="wb-num">1 dryer free</span></span></div></a>
+          </div>
+          <div class="wb-floor-row">
+            <h3 class="wb-floor-label">Floor 5</h3>
+            <a class="wb-room-card wb-room-card--single" href="./#/room/5-east" data-spa-route="#/room/5-east"><div class="wb-room-card__top"><span class="wb-room-card__name">East</span></div><div class="wb-room-card__counts"><span class="wb-count-item"><span class="wb-num">1 washer free</span></span><span class="wb-count-item"><span class="wb-num">1 dryer free</span></span></div></a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="closing wb-footer">
+    <div class="wrap wb-footer__inner">
+      <p class="wb-footer__brand">WasherBug · Honors Living Community</p>
+      <button type="button" class="wb-footer__about m-link m-link--bare" id="about-btn">About WasherBug</button>
+    </div>
+  </footer>
+
+  <div class="wb-sheet-backdrop" id="sheet-backdrop" hidden>
+    <div class="wb-sheet" id="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sheet-title"></div>
+  </div>
+
+  <script type="module" src="assets/system.js"></script>
+  <script type="module" src="assets/motion/motion.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

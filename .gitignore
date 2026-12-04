@@ -1,0 +1,35 @@
+# generated build and preview files
+tmp/
+build/
+.arduino/
+*.elf
+*.hex
+*.bin
+*.map
+*.o
+*.a
+
+# saved canvas web pages (bulk third-party scripts and page assets)
+GA*/canvas assignment.html
+GA*/canvas assignment_files/
+
+# another team's report, kept local only
+GA5/Example.pdf
+
+# local editor and operating-system files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+~$*
+
+# local credentials
+.env
+.env.*
+
+# generated design-check browser profiles and build cache
+.taste-skill/
+
+# python bytecode
+__pycache__/
+*.pyc

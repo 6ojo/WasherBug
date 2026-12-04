@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f5ed">
+  <meta name="description" content="a little notebook for big ideas. turn a list into an editable concept map.">
+  <title>little connections · concept map</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 58 44" aria-hidden="true"><path d="M21 22L39 22"/><circle cx="17" cy="22" r="14" fill="#e3eacb"/><circle cx="42" cy="22" r="12" fill="#f1c6b7"/></svg><div><h1>little connections<span>✳</span></h1><p>a little notebook for big ideas</p></div></div>
+  <div class="file-actions"><span id="save-status" role="status">ready when you are</span><button id="import">↥ <span>open map</span></button><button id="export" class="ink">↧ <span>save a copy</span></button><input id="file" type="file" accept=".json,application/json" hidden></div>
+</header>
+<main>
+  <aside>
+    <div class="eyebrow">your thinking space / ga2</div>
+    <section>
+      <h2><span>01</span> start with a list</h2>
+      <label for="concepts">one concept per line</label>
+      <textarea id="concepts" rows="6" placeholder="a big idea&#10;a useful detail&#10;another possibility&#10;something to explore" maxlength="40000"></textarea>
+      <p class="small">we’ll join them in a chain. you take it from there.</p>
+      <button id="generate" class="primary">add to canvas <span>↗</span></button>
+      <div class="or"><span>or</span><button id="add">＋ add a blank circle</button></div>
+    </section>
+    <section id="inspector">
+      <h2><span>02</span> make it yours</h2>
+      <p id="selection-hint" class="small">ctrl-drag a box to select bubbles, or click one to edit it.</p>
+      <fieldset id="properties" disabled>
+        <label for="node-text">circle text</label><textarea id="node-text" rows="3" maxlength="500" placeholder="what’s the idea?"></textarea>
+        <label>circle color</label><div id="palette" class="palette"></div>
+        <label class="custom-color">mix your own <input type="color" id="node-color" value="#e3eacb" aria-label="custom circle color"></label>
+        <label for="node-scale" class="bubble-size">bubble size <output id="node-scale-value" for="node-scale">100%</output></label>
+        <input id="node-scale" type="range" min="50" max="250" step="5" value="100" aria-label="bubble size">
+        <button id="scale-all" class="scale-all">apply this size to all bubbles</button>
+        <button id="delete" class="danger">⌫ remove circle</button>
+      </fieldset>
+    </section>
+    <section id="saved-groups">
+      <h2><span>03</span> saved groups</h2>
+      <label for="group-name">save the current selection</label>
+      <div class="group-create"><input id="group-name" maxlength="80" placeholder="a name for these ideas" disabled><button id="save-group" disabled>save</button></div>
+      <p id="groups-empty" class="small">select some bubbles, give them a name, and keep them handy here.</p>
+      <ul id="group-list" aria-label="saved selection groups"></ul>
+    </section>
+    <div class="note"><span class="tape"></span><strong>a few little pointers</strong><p>middle-drag to pan the canvas.<br>ctrl-drag around bubbles to select.<br>ctrl-click to add or remove one.<br>drag a selected rim to move the set.<br>click a line to snip it.</p></div>
+  </aside>
+  <section class="workspace" aria-label="concept map workspace">
+    <div class="canvas-top"><input id="map-title" aria-label="map title" value="untitled possibilities" maxlength="100"><span id="counts">0 ideas · 0 connections</span></div>
+    <div class="tools" role="toolbar" aria-label="map tools"><button id="select" class="active" aria-pressed="true">↖ select</button><button id="connect" aria-pressed="false">⤳ connect</button><i></i><button id="undo" aria-label="undo" title="undo (ctrl/cmd+z)" disabled>↶</button><button id="redo" aria-label="redo" title="redo (ctrl/cmd+shift+z)" disabled>↷</button></div>
+    <div id="viewport" tabindex="0" aria-label="map canvas. middle-drag to pan. ctrl-drag a box around bubbles to select them. use the zoom buttons to zoom.">
+      <div id="world"><svg id="edges" aria-label="connections"></svg><div id="nodes"></div></div>
+      <div id="selection-box" class="selection-box" hidden aria-hidden="true"></div>
+      <div id="empty"><div class="doodle" aria-hidden="true"><span>an idea</span><b>⤳</b><span>another!</span></div><h2>give your ideas some room.</h2><p>drop a list on the left, then move things around.<br>the good connections tend to show up.</p><button id="example">try a tiny example ↗</button></div>
+    </div>
+    <div class="canvas-bottom"><span id="mode-hint">middle-drag to pan · ctrl-drag to select</span><div class="zoom"><button id="zoom-out" aria-label="zoom out">−</button><output id="zoom-level">100%</output><button id="zoom-in" aria-label="zoom in">＋</button><button id="fit" title="fit all circles on screen">⊡ fit</button></div></div>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="confirm-dialog"><h2>open this map?</h2><p>this replaces the canvas. save a copy of your current map first if you want to keep it.</p><div><button id="cancel-open">keep this map</button><button id="confirm-open" class="primary">open new map</button></div></dialog>
+</body>
+</html>
